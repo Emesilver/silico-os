@@ -48,6 +48,7 @@ Decisões confirmadas:
 O remetente do Resend será `noreply@menumvip.com.br`.
 
 No runtime, o fluxo obrigatório será `Frontend -> API Gateway -> Lambda -> DynamoDB`. O API Gateway não terá acesso direto ao DynamoDB.
+O template associa a API à Lambda por integração proxy e concede à função acesso restrito à tabela e à consulta de seus índices; operações transacionais usam as permissões das ações individuais. As operações de negócio e seus acessos ao banco serão implementados nas próximas milestones.
 
 ### Configuração por ambiente
 
@@ -210,12 +211,21 @@ Definir GSI(s) reutilizáveis para consulta paginada de OSs:
   - `GSI3PK = TECH#<código>#CLIENT#<código>`;
   - `GSI3SK = DATE#<YYYY-MM-DD>#SO#<UUID>`;
 
-As entidades de técnico e cliente não participarão desses GSIs. Quando o filtro exigir técnico e cliente, a consulta deverá ser feita pelo GSI3; com apenas técnico ou apenas cliente, pelos respectivos GSI1 e GSI2; sem filtros, será usada uma chave de consulta por mês.
+Quando o filtro exigir técnico e cliente, a consulta deverá ser feita pelo GSI3; com apenas técnico ou apenas cliente, pelos respectivos GSI1 e GSI2; sem filtros, será usada uma chave de consulta por mês.
 
 Para a consulta sem técnico nem cliente, incluir um GSI mensal:
 
 - `GSIMonthPK = MONTH#<YYYY-MM>`;
 - `GSIMonthSK = DATE#<YYYY-MM-DD>#SO#<UUID>`.
+
+Reutilizar o GSI1 com partições distintas para outras listagens paginadas:
+
+- clientes: `GSI1PK = CLIENTS` e `GSI1SK = CLIENT#<código>`, em ordem crescente de código;
+- revisões manuais pendentes: `GSI1PK = REVIEW#PENDING` e `GSI1SK = REVIEW#<identificador da revisão>`. Somente revisões pendentes devem possuir essas chaves.
+
+Os registros de técnicos não participam desses índices. Os GSIs são esparsos e suas consultas são eventualmente consistentes; leituras que exigem consistência devem usar a tabela principal. A listagem pública de clientes deve retornar apenas código e nome, apesar da projeção completa dos índices.
+
+O nome da tabela de produção é fornecido no parâmetro `DynamoDBTableName` do SAM. A tabela usa cobrança sob demanda e é retida quando a stack é removida ou a tabela é substituída; trocar o nome cria outra tabela e não migra os dados.
 
 ## 5. API REST
 

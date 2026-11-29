@@ -9,6 +9,8 @@ Parameters:
   DynamoDBTableName:
     Type: String
     MinLength: 3
+    MaxLength: 255
+    AllowedPattern: '^[a-zA-Z0-9_.-]+$'
   ResendApiKey:
     Type: String
     NoEcho: true
@@ -28,13 +30,79 @@ Globals:
       Variables:
         APP_ENV: production
         DYNAMODB_ENDPOINT: ''
-        DYNAMODB_TABLE_NAME: !Ref DynamoDBTableName
+        DYNAMODB_TABLE_NAME: !Ref ServiceTable
         RESEND_API_KEY: !Ref ResendApiKey
         RESEND_FROM_EMAIL: !Ref ResendFromEmail
         CORS_ALLOWED_ORIGIN: !Ref CorsAllowedOrigin
         LOCAL_ADMIN_API_KEY: ''
 
 Resources:
+  ServiceTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Ref DynamoDBTableName
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+        - AttributeName: GSI3PK
+          AttributeType: S
+        - AttributeName: GSI3SK
+          AttributeType: S
+        - AttributeName: GSIMonthPK
+          AttributeType: S
+        - AttributeName: GSIMonthSK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI3
+          KeySchema:
+            - AttributeName: GSI3PK
+              KeyType: HASH
+            - AttributeName: GSI3SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSIMonth
+          KeySchema:
+            - AttributeName: GSIMonthPK
+              KeyType: HASH
+            - AttributeName: GSIMonthSK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
   ServiceApi:
     Type: AWS::Serverless::Api
     Properties:
@@ -86,6 +154,21 @@ Resources:
       Runtime: nodejs24.x
       Architectures:
         - x86_64
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:ConditionCheckItem
+                - dynamodb:Query
+              Resource: !GetAtt ServiceTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+              Resource: !Sub '${ServiceTable.Arn}/index/*'
       Events:
         HelloWorld:
           Type: Api # More info about API Event Source: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#api
@@ -105,6 +188,9 @@ Resources:
         - app.ts
 
 Outputs:
+  DynamoDBTableName:
+    Description: "Nome da tabela DynamoDB"
+    Value: !Ref ServiceTable
   HelloWorldApi:
     Description: "API Gateway endpoint URL for Prod stage for Hello World function"
     Value: !Sub "https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/hello/"

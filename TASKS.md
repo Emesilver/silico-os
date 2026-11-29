@@ -27,8 +27,8 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 - [x] **2.3** Configurar execução local com SAM CLI e DynamoDB Local.
 - [x] **2.4** Implementar e documentar as variáveis de ambiente de local e produção, com falha explícita para configuração obrigatória ausente e sem versionar segredos.
 - [x] **2.5** Reproduzir a validação da API key administrativa no ambiente local e configurar a proteção e as origens CORS de produção conforme o plano.
-- [ ] **2.6** Criar template SAM com uma única tabela DynamoDB, chaves e índices necessários aos acessos definidos.
-- [ ] **2.7** Configurar API Gateway e Lambdas sem integração direta do API Gateway com o DynamoDB; o frontend acessa somente a API.
+- [x] **2.6** Criar template SAM com uma única tabela DynamoDB, chaves e índices necessários aos acessos definidos.
+- [x] **2.7** Configurar API Gateway e Lambdas sem integração direta do API Gateway com o DynamoDB; o frontend acessa somente a API.
 
 **Conclusão:** frontend e API iniciam localmente, e o template e as verificações básicas são executáveis sem deploy.
 

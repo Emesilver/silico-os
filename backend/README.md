@@ -97,11 +97,23 @@ Em outro terminal, verifique a API de exemplo:
 curl http://localhost:3001/hello
 ```
 
-O exemplo `hello-world` ainda não acessa o banco. A criação da tabela e a
-implementação dos acessos ao DynamoDB serão feitas nos itens posteriores; a
-configuração local não cria nem modifica tabelas. A aplicação deverá usar o
-endpoint configurado para operações locais, sem alternar silenciosamente para
-o DynamoDB da AWS.
+O template define uma única tabela DynamoDB, com os índices descritos no
+[plano](../PLAN.md). Em produção, o nome é fornecido no parâmetro
+`DynamoDBTableName`; a tabela usa cobrança sob demanda e é retida ao remover
+a stack ou substituí-la. Trocar o nome cria outra tabela, sem migrar os dados.
+Somente uma pessoa humana pode executar o deploy.
+
+O API Gateway invoca a Lambda por integração proxy, sem acesso direto ao
+DynamoDB. A função recebe permissões para consultar e modificar itens somente
+na tabela da stack, inclusive em transações, e consultar seus índices.
+O frontend usa apenas a URL pública da API e não recebe credenciais AWS.
+
+O `sam build` e a execução local não criam nem modificam tabelas. A tabela
+local ainda precisa ser criada separadamente com o mesmo schema do template.
+O exemplo `hello-world` ainda não acessa o banco; os acessos serão
+implementados nos itens posteriores. A aplicação deverá usar o endpoint
+configurado para operações locais, sem alternar silenciosamente para o
+DynamoDB da AWS.
 
 If you prefer to use an integrated development environment (IDE) to build and test your application, you can use the AWS Toolkit.  
 The AWS Toolkit is an open source plug-in for popular IDEs that uses the SAM CLI to build and deploy serverless applications on AWS. The AWS Toolkit also adds a simplified step-through debugging experience for Lambda function code. See the following links to get started.
