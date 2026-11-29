@@ -9,6 +9,60 @@ This project contains source code and supporting files for a serverless applicat
 
 The application uses several AWS resources, including Lambda functions and an API Gateway API. These resources are defined in the `template.yaml` file in this project. You can update the template to add AWS resources through the same deployment process that updates your application code.
 
+## Verificações locais
+
+Com Node.js 24 e SAM CLI, instale as dependências e execute as verificações a
+partir deste diretório:
+
+```bash
+cd hello-world
+npm ci
+npm run typecheck
+npm run lint
+npm test
+cd ..
+sam build
+```
+
+O lint verifica os arquivos TypeScript sem modificá-los. `sam build` prepara
+os artefatos localmente; não realiza deploy. Toda execução de deploy para AWS
+deve ser feita por uma pessoa humana, conforme [CONSTITUTION.md](../CONSTITUTION.md).
+
+## SAM e DynamoDB Local
+
+Com o Docker e o DynamoDB Local já disponíveis na porta 8000, prepare a
+configuração local uma vez, a partir de `backend/`:
+
+```bash
+test -e env.local.json || cp env.local.example.json env.local.json
+sam build
+```
+
+O arquivo `env.local.json` não é versionado. O exemplo configura `APP_ENV`
+como `local` e `DYNAMODB_ENDPOINT` como `http://host.docker.internal:8000`,
+endereço pelo qual o contêiner Lambda acessa a porta publicada no host. Ajuste
+o endpoint se o Docker estiver em outro host.
+
+Inicie a API com o perfil local. As credenciais abaixo são fictícias e usadas
+somente para a execução local:
+
+```bash
+AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-2 \
+  sam local start-api --config-env local
+```
+
+Em outro terminal, verifique a API de exemplo:
+
+```bash
+curl http://localhost:3001/hello
+```
+
+O exemplo `hello-world` ainda não acessa o banco. A criação da tabela e a
+implementação dos acessos ao DynamoDB serão feitas nos itens posteriores; a
+configuração local não cria nem modifica tabelas. A aplicação deverá usar o
+endpoint configurado para operações locais, sem alternar silenciosamente para
+o DynamoDB da AWS.
+
 If you prefer to use an integrated development environment (IDE) to build and test your application, you can use the AWS Toolkit.  
 The AWS Toolkit is an open source plug-in for popular IDEs that uses the SAM CLI to build and deploy serverless applications on AWS. The AWS Toolkit also adds a simplified step-through debugging experience for Lambda function code. See the following links to get started.
 
@@ -63,18 +117,14 @@ The SAM CLI installs dependencies defined in `hello-world/package.json`, compile
 
 Test a single function by invoking it directly with a test event. An event is a JSON document that represents the input that the function receives from the event source. Test events are included in the `events` folder in this project.
 
-Run functions locally and invoke them with the `sam local invoke` command.
+Run functions locally with the local profile:
 
 ```bash
-backend$ sam local invoke HelloWorldFunction --event events/event.json
+AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-2 \
+  sam local invoke HelloWorldFunction --config-env local --event events/event.json
 ```
 
-The SAM CLI can also emulate your application's API. Use the `sam local start-api` to run the API locally on port 3000.
-
-```bash
-backend$ sam local start-api
-backend$ curl http://localhost:3000/
-```
+The local API profile and its port are documented in **SAM e DynamoDB Local** above.
 
 The SAM CLI reads the application template to determine the API's routes and the functions that they invoke. The `Events` property on each function's definition includes the route and method for each path.
 

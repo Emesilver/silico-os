@@ -8,7 +8,8 @@
   "license": "MIT",
   "scripts": {
     "unit": "jest",
-    "lint": "eslint '*.ts' --quiet --fix",
+    "lint": "eslint . --ext .ts",
+    "typecheck": "tsc --noEmit",
     "compile": "tsc",
     "test": "npm run compile && npm run unit"
   },

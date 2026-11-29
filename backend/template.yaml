@@ -9,6 +9,10 @@ Description: >
 Globals:
   Function:
     Timeout: 3
+    Environment:
+      Variables:
+        APP_ENV: production
+        DYNAMODB_ENDPOINT: ''
 
 Resources:
   HelloWorldFunction:

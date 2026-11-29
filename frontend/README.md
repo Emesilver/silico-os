@@ -1,5 +1,20 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Verificações locais
+
+Com Node.js 24 e as dependências instaladas (`npm ci`), execute:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+O Jest está configurado para testes de componentes React com jsdom e
+`@testing-library/react`. Como ainda não há testes do frontend, `npm test`
+informa que nenhum teste foi encontrado e termina com sucesso.
+
 ## Getting Started
 
 First, run the development server:
