@@ -32,7 +32,7 @@ Fora do escopo desta versão:
 
 Decisões confirmadas:
 
-- Next.js 15 com Node.js 22;
+- Next.js 15 com Node.js 24;
 - região AWS `us-east-2`;
 - frontend hospedado no AWS Amplify;
 - API pelo URL gerado pelo API Gateway;
