@@ -1,5 +1,20 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Configuração local
+
+Copie `.env.example` para `.env.local` se ele ainda não existir e configure
+`NEXT_PUBLIC_API_BASE_URL` com a URL da API. O valor local de exemplo é
+`http://localhost:3001`; em produção, disponibilize a URL do API Gateway ao
+build e à inicialização do Next.js no Amplify. Esta variável é pública e é
+incorporada ao build: não coloque credenciais nela. Alterações na URL exigem
+novo build.
+
+```bash
+test -e .env.local || cp .env.example .env.local
+```
+
+Uma URL ausente ou inválida interrompe a inicialização do Next.js.
+
 ## Verificações locais
 
 Com Node.js 24 e as dependências instaladas (`npm ci`), execute:
@@ -12,8 +27,7 @@ npm run build
 ```
 
 O Jest está configurado para testes de componentes React com jsdom e
-`@testing-library/react`. Como ainda não há testes do frontend, `npm test`
-informa que nenhum teste foi encontrado e termina com sucesso.
+`@testing-library/react`.
 
 ## Getting Started
 
@@ -44,8 +58,7 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Implantação
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+O frontend será implantado no Amplify. Todo deploy deve ser executado por uma
+pessoa humana, conforme [CONSTITUTION.md](../CONSTITUTION.md).

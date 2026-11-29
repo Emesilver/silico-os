@@ -41,7 +41,47 @@ sam build
 O arquivo `env.local.json` não é versionado. O exemplo configura `APP_ENV`
 como `local` e `DYNAMODB_ENDPOINT` como `http://host.docker.internal:8000`,
 endereço pelo qual o contêiner Lambda acessa a porta publicada no host. Ajuste
-o endpoint se o Docker estiver em outro host.
+o endpoint se o Docker estiver em outro host. Se o arquivo já existia antes
+desta configuração, adicione nele os campos que constam no exemplo, sem
+sobrescrever valores existentes.
+
+Preencha `RESEND_API_KEY` e `LOCAL_ADMIN_API_KEY` no arquivo local usando um
+editor; os valores vazios do exemplo são inválidos. Configure também
+`DYNAMODB_TABLE_NAME`, `RESEND_FROM_EMAIL` e `CORS_ALLOWED_ORIGIN`. A tabela
+de exemplo ainda não é criada automaticamente. Não compartilhe o arquivo nem
+registre suas chaves no Git, em logs ou em argumentos de comandos. A API
+valida a configuração em cada invocação e informa a variável ausente ou
+inválida sem exibir seu valor. No ambiente local, a Lambda valida o cabeçalho
+`x-api-key` nas operações protegidas, pois o SAM CLI não reproduz necessariamente
+a validação do API Gateway. Uma chave ausente ou inválida retorna 403
+`INVALID_API_KEY`.
+
+Em produção, o template SAM recebe `DynamoDBTableName`, `ResendApiKey`,
+`ResendFromEmail` e `CorsAllowedOrigin`; `ResendApiKey` usa `NoEcho`.
+O runtime Lambda fornece `AWS_REGION`; `DYNAMODB_ENDPOINT` deve permanecer
+vazio em produção. `NoEcho` não impede que a variável de ambiente da Lambda
+seja acessada por identidades com permissões adequadas. A pessoa responsável
+deve fornecer a chave por um mecanismo seguro e restringir seu acesso, sem
+salvá-la no `samconfig.toml` ou passá-la em argumentos de comandos.
+
+O template cria uma API key gerada pelo API Gateway e a associa ao estágio
+`Prod` por um usage plan. Após o deploy humano, uma pessoa autorizada deve
+obtê-la pelo console AWS e distribuí-la de forma segura, sem incluí-la no
+frontend. A chave é compartilhada e não identifica usuários.
+
+Por padrão, as operações da API exigem a chave em produção. Para cada nova
+operação pública prevista no [contrato](../openapi.yaml), configure
+`Auth.ApiKeyRequired: false` no evento SAM e inclua método e caminho em
+`publicRoutes` na validação local. Mantenha as operações administrativas
+protegidas nos dois ambientes. A API publica hoje apenas `GET /hello`; as
+operações de negócio serão implementadas nos itens posteriores.
+
+O CORS aceita somente a origem configurada em `CORS_ALLOWED_ORIGIN` e permite
+preflight sem chave. No perfil local, o parâmetro SAM `CorsAllowedOrigin`
+configura a origem do preflight; mantenha-o coerente com a variável no
+`env.local.json` se alterar a porta do frontend. Em produção, informe a origem
+HTTPS exata em `CorsAllowedOrigin`, usada tanto pelo API Gateway quanto pela
+Lambda. CORS não substitui autenticação ou autorização.
 
 Inicie a API com o perfil local. As credenciais abaixo são fictícias e usadas
 somente para a execução local:

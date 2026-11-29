@@ -4,6 +4,21 @@ Description: >
   backend
 
   Sample SAM Template for backend
+
+Parameters:
+  DynamoDBTableName:
+    Type: String
+    MinLength: 3
+  ResendApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 1
+  ResendFromEmail:
+    Type: String
+    Default: noreply@menumvip.com.br
+  CorsAllowedOrigin:
+    Type: String
+    AllowedPattern: '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$'
   
 # More info about Globals: https://github.com/awslabs/serverless-application-model/blob/master/docs/globals.rst
 Globals:
@@ -13,8 +28,56 @@ Globals:
       Variables:
         APP_ENV: production
         DYNAMODB_ENDPOINT: ''
+        DYNAMODB_TABLE_NAME: !Ref DynamoDBTableName
+        RESEND_API_KEY: !Ref ResendApiKey
+        RESEND_FROM_EMAIL: !Ref ResendFromEmail
+        CORS_ALLOWED_ORIGIN: !Ref CorsAllowedOrigin
+        LOCAL_ADMIN_API_KEY: ''
 
 Resources:
+  ServiceApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      Cors:
+        AllowOrigin: !Sub "'${CorsAllowedOrigin}'"
+        AllowMethods: "'GET,POST,PUT,OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Api-Key'"
+      Auth:
+        ApiKeyRequired: true
+        AddApiKeyRequiredToCorsPreflight: false
+      GatewayResponses:
+        INVALID_API_KEY:
+          StatusCode: 403
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${CorsAllowedOrigin}'"
+          ResponseTemplates:
+            application/json: '{"code":"INVALID_API_KEY","message":"API key ausente ou inválida."}'
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${CorsAllowedOrigin}'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: !Sub "'${CorsAllowedOrigin}'"
+  ServiceApiKey:
+    Type: AWS::ApiGateway::ApiKey
+    Properties:
+      Enabled: true
+  ServiceApiUsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      ApiStages:
+        - ApiId: !Ref ServiceApi
+          Stage: !Ref ServiceApiProdStage
+  ServiceApiUsagePlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref ServiceApiKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref ServiceApiUsagePlan
   HelloWorldFunction:
     Type: AWS::Serverless::Function # More info about Function Resource: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#awsserverlessfunction
     Properties:
@@ -29,6 +92,9 @@ Resources:
           Properties:
             Path: /hello
             Method: get
+            RestApiId: !Ref ServiceApi
+            Auth:
+              ApiKeyRequired: false
     Metadata: # Manage esbuild properties
       BuildMethod: esbuild
       BuildProperties:
@@ -39,12 +105,9 @@ Resources:
         - app.ts
 
 Outputs:
-  # ServerlessRestApi is an implicit API created out of Events key under Serverless::Function
-  # Find out more about other implicit resources you can reference within SAM
-  # https://github.com/awslabs/serverless-application-model/blob/master/docs/internals/generated_resources.rst#api
   HelloWorldApi:
     Description: "API Gateway endpoint URL for Prod stage for Hello World function"
-    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/hello/"
+    Value: !Sub "https://${ServiceApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/hello/"
   HelloWorldFunction:
     Description: "Hello World Lambda Function ARN"
     Value: !GetAtt HelloWorldFunction.Arn
