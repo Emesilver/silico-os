@@ -1,0 +1,964 @@
+openapi: 3.0.3
+info:
+  title: API de Apontamento de OS
+  version: 1.0.0
+  description: |
+    API para cadastros e apontamento de ordens de serviço. Datas e horários
+    pertencem ao fuso America/Sao_Paulo; horários são locais e não incluem fuso.
+    Há no máximo uma OS não cancelada por técnico, cliente e data. Uma OS
+    fechada continua ocupando essa combinação até ser cancelada.
+
+    Todos os erros da API usam o formato Error. Uma API key administrativa é
+    necessária nas operações de cadastro indicadas; ela não deve ser exposta
+    ao frontend. As demais operações não exigem autenticação nesta versão.
+tags:
+  - name: Tecnicos
+  - name: Clientes
+  - name: Ordens de serviço
+  - name: Revisão administrativa
+paths:
+  /technicians:
+    post:
+      tags: [Tecnicos]
+      operationId: createTechnician
+      summary: Cadastrar técnico
+      security:
+        - AdminApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Technician'
+      responses:
+        '201':
+          description: Técnico cadastrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Technician'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Código de técnico já cadastrado (`CODE_ALREADY_EXISTS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /technicians/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    get:
+      tags: [Tecnicos]
+      operationId: getTechnician
+      summary: Consultar cadastro de técnico
+      security:
+        - AdminApiKey: []
+      responses:
+        '200':
+          description: Técnico encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Technician'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /clients:
+    get:
+      tags: [Clientes]
+      operationId: listClients
+      summary: Listar clientes para seleção
+      description: |
+        Retorna código e nome, sem expor dados de contato, em ordem crescente
+        de código. Páginas não constituem um retrato imutável dos cadastros.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de clientes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Clientes]
+      operationId: createClient
+      summary: Cadastrar cliente
+      security:
+        - AdminApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Client'
+      responses:
+        '201':
+          description: Cliente cadastrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Código de cliente já cadastrado (`CODE_ALREADY_EXISTS`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /clients/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    get:
+      tags: [Clientes]
+      operationId: getClient
+      summary: Consultar cadastro de cliente
+      security:
+        - AdminApiKey: []
+      responses:
+        '200':
+          description: Cliente encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /service-orders:
+    get:
+      tags: [Ordens de serviço]
+      operationId: findServiceOrders
+      summary: Consultar OS por combinação ou listar por mês
+      description: |
+        Use exatamente um dos modos:
+
+        * Combinação: informe `date`, `technicianCode` e `clientCode`; não
+          informe `month`, `year`, `limit` ou `cursor`. Retorna a OS não
+          cancelada, inclusive se estiver fechada, ou 404 quando não existir.
+        * Lista mensal: informe `month` e `year`, sem `date`. Os filtros
+          `technicianCode` e `clientCode` são opcionais. Retorna uma página,
+          incluindo OSs canceladas; uma consulta sem resultados retorna
+          `items: []` e `nextCursor: null`.
+
+        A combinação de parâmetros inválida retorna 400. O cursor é opaco e
+        deve ser reutilizado com os mesmos filtros que produziram a página.
+        No modo mensal, a ordenação é crescente por data e identificador; as
+        páginas não constituem um retrato imutável das OSs.
+      parameters:
+        - name: date
+          in: query
+          schema:
+            $ref: '#/components/schemas/LocalDate'
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: year
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9999
+        - name: technicianCode
+          in: query
+          schema:
+            $ref: '#/components/schemas/Code'
+        - name: clientCode
+          in: query
+          schema:
+            $ref: '#/components/schemas/Code'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Uma OS no modo combinação ou uma página no modo mensal.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ServiceOrder'
+                  - $ref: '#/components/schemas/ServiceOrderPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Não existe OS não cancelada para a combinação informada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Ordens de serviço]
+      operationId: saveServiceOrder
+      summary: Criar ou atualizar uma OS em rascunho
+      description: |
+        A combinação de técnico, cliente e data identifica a OS não cancelada.
+        Se não existir, cria uma OS em rascunho; se existir um rascunho,
+        atualiza seus campos editáveis. Uma OS fechada resulta em 409. Após o
+        cancelamento, uma nova OS pode ser criada para a mesma combinação.
+
+        Na atualização, campos editáveis omitidos permanecem inalterados. Para
+        limpar abertura, fechamento ou texto, envie null; para limpar todos os
+        intervalos, envie uma lista vazia. Se informada, a lista de intervalos
+        substitui integralmente a anterior. A data de uma OS não é alterável.
+        O técnico e o cliente devem existir. A operação não envia e-mail nem
+        encerra a OS.
+
+        Edições concorrentes seguem a ordem de processamento: o último valor
+        salvo de cada campo enviado prevalece, sem verificação de versão. Se
+        um salvamento antigo for processado após o cancelamento da OS, poderá
+        criar uma nova OS. Enquanto houver fechamento ou cancelamento em
+        andamento, a operação retorna `OPERATION_IN_PROGRESS`. Durante revisão
+        manual, alterações retornam `MANUAL_REVIEW_REQUIRED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveServiceOrder'
+      responses:
+        '200':
+          description: OS em rascunho atualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrder'
+        '201':
+          description: OS em rascunho criada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/OrderConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /service-orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ServiceOrderId'
+    get:
+      tags: [Ordens de serviço]
+      operationId: getServiceOrder
+      summary: Consultar OS pelo identificador
+      description: |
+        Retorna OS em qualquer status, inclusive cancelada, com estado de
+        notificação obtido de leitura consistente. Uma operação interrompida
+        deve poder ser identificada como resultado desconhecido.
+      responses:
+        '200':
+          description: OS encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /service-orders/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/ServiceOrderId'
+    post:
+      tags: [Ordens de serviço]
+      operationId: closeServiceOrder
+      summary: Fechar OS e enviar notificação
+      description: |
+        Apenas uma OS em rascunho pode ser fechada. A hora de fechamento
+        informada é salva para a tentativa e permanece salva se o envio falhar.
+        Data, abertura, fechamento e texto não vazio são obrigatórios. Cada
+        intervalo deve ter início e fim, início anterior ao fim, estar entre
+        abertura e fechamento e não se sobrepor a outro intervalo. O fechamento
+        deve ser posterior à abertura. O total é a duração da OS menos os
+        intervalos. O envio é feito ao cliente, com cópia para o técnico.
+
+        Enquanto o envio está em andamento, alterações e outras tentativas de
+        fechamento ou cancelamento retornam 409 com `OPERATION_IN_PROGRESS`.
+        Em falha confirmada de envio, o status permanece rascunho e uma nova
+        tentativa é permitida. Se o aceite do e-mail e a falha de atualização
+        do status forem identificados, retorna `NOTIFICATION_STATE_UNCERTAIN`
+        e exige intervenção manual antes de nova tentativa. Enquanto a
+        situação exigir intervenção manual, quaisquer alterações, incluindo
+        fechar e cancelar, retornam 409 com `MANUAL_REVIEW_REQUIRED`.
+
+        Se o resultado do envio for desconhecido, retorna
+        `NOTIFICATION_RESULT_UNKNOWN` quando possível. É permitida uma nova
+        tentativa solicitada pelo usuário, com risco de e-mail duplicado;
+        não há reenvio automático. Envio e persistência não são uma transação
+        única: após uma falha, um envio aceito pode ser indistinguível de um
+        resultado desconhecido.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseServiceOrder'
+      responses:
+        '200':
+          description: E-mail aceito e OS fechada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OrderConflict'
+        '422':
+          $ref: '#/components/responses/InvalidOrder'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/NotificationFailed'
+        '503':
+          $ref: '#/components/responses/NotificationStateUncertain'
+  /service-orders/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ServiceOrderId'
+    post:
+      tags: [Ordens de serviço]
+      operationId: cancelServiceOrder
+      summary: Cancelar OS e enviar notificação
+      description: |
+        Permite cancelar uma OS em rascunho ou fechada, informando um motivo
+        não vazio. O e-mail é enviado ao cliente, com cópia para o técnico.
+        Após o aceite, o status é alterado para cancelada e a reserva da
+        combinação é liberada na mesma transação do DynamoDB.
+
+        Enquanto o envio está em andamento, alterações e outras tentativas de
+        fechamento ou cancelamento retornam 409 com `OPERATION_IN_PROGRESS`.
+        Em falha confirmada de envio, o status anterior é mantido e uma nova
+        tentativa é permitida. Se o aceite do e-mail e a falha de atualização
+        do status forem identificados, retorna `NOTIFICATION_STATE_UNCERTAIN`
+        e exige intervenção manual antes de nova tentativa. Enquanto a
+        situação exigir intervenção manual, quaisquer alterações, incluindo
+        fechar e cancelar, retornam 409 com `MANUAL_REVIEW_REQUIRED`.
+
+        Se o resultado do envio for desconhecido, retorna
+        `NOTIFICATION_RESULT_UNKNOWN` quando possível. É permitida uma nova
+        tentativa solicitada pelo usuário, com risco de e-mail duplicado;
+        não há reenvio automático. Envio e persistência não são uma transação
+        única: após uma falha, um envio aceito pode ser indistinguível de um
+        resultado desconhecido.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelServiceOrder'
+      responses:
+        '200':
+          description: E-mail aceito e OS cancelada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OrderConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/NotificationFailed'
+        '503':
+          $ref: '#/components/responses/NotificationStateUncertain'
+  /admin/notification-reviews:
+    get:
+      tags: [Revisão administrativa]
+      operationId: listNotificationReviews
+      summary: Listar revisões manuais pendentes
+      description: |
+        Retorna as revisões pendentes, paginadas. Os resultados podem mudar
+        entre páginas. Não exige nem permite acesso direto ao DynamoDB.
+      security:
+        - AdminApiKey: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de revisões pendentes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationReviewPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/notification-reviews/{reviewId}:
+    parameters:
+      - $ref: '#/components/parameters/ReviewId'
+    get:
+      tags: [Revisão administrativa]
+      operationId: getNotificationReview
+      summary: Consultar revisão manual
+      description: |
+        Retorna uma revisão pendente ou a resolução administrativa mais recente
+        da OS. Resoluções anteriores podem deixar de estar disponíveis após
+        uma resolução posterior. A leitura deve ser consistente.
+      security:
+        - AdminApiKey: []
+      responses:
+        '200':
+          description: Revisão pendente ou resolução mais recente.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/NotificationReview'
+                  - $ref: '#/components/schemas/ManualResolutionResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/notification-reviews/{reviewId}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/ReviewId'
+    post:
+      tags: [Revisão administrativa]
+      operationId: resolveNotificationReview
+      summary: Resolver revisão manual
+      description: |
+        A pessoa responsável verifica a tentativa no Resend e informa uma
+        justificativa. A API registra a declaração de verificação, mas não
+        comprova a consulta ao Resend nem identifica a pessoa pela API key.
+
+        `complete` conclui o fechamento ou cancelamento sem reenviar e-mail;
+        para cancelamento, altera o status e libera a reserva na mesma
+        transação. `allow_retry` mantém status e reserva e desbloqueia a OS
+        sem enviar e-mail; uma nova tentativa pode gerar duplicidade.
+        A resolução, o desbloqueio e a justificativa são gravados atomicamente
+        com condições sobre a revisão e a OS.
+
+        Repetir a mesma solicitação para a resolução mais recente retorna o
+        resultado registrado. Uma solicitação diferente para revisão já
+        resolvida retorna 409, e uma revisão anterior que não esteja mais
+        disponível retorna 404. Uma tentativa antiga nunca resolve uma revisão
+        posterior.
+      security:
+        - AdminApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualResolution'
+      responses:
+        '200':
+          description: Resolução aplicada ou resultado idêntico já registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManualResolutionResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OrderConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    AdminApiKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Code'
+    ServiceOrderId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ReviewId:
+      name: reviewId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      description: Quantidade máxima de itens na página; não limita o total de resultados.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      description: Cursor opaco retornado na página anterior.
+      schema:
+        type: string
+        minLength: 1
+  responses:
+    BadRequest:
+      description: |
+        Parâmetros ou dados inválidos (`INVALID_REQUEST`), técnico inexistente
+        (`TECHNICIAN_NOT_FOUND`) ou cliente inexistente (`CLIENT_NOT_FOUND`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: API key ausente ou inválida (`INVALID_API_KEY`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Recurso não encontrado (`NOT_FOUND`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    OrderConflict:
+      description: |
+        Operação incompatível com o status da OS (`ORDER_STATE_CONFLICT`),
+        conflito concorrente (`OPERATION_IN_PROGRESS`) ou situação de
+        notificação que requer intervenção manual (`MANUAL_REVIEW_REQUIRED`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InvalidOrder:
+      description: OS não satisfaz as regras de fechamento (`ORDER_VALIDATION_FAILED`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Erro interno (`INTERNAL_ERROR`); não pressupor que uma operação foi concluída.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotificationFailed:
+      description: Falha confirmada no envio; status da OS inalterado e nova tentativa permitida.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOTIFICATION_FAILED
+            message: Não foi possível enviar o e-mail. Tente novamente.
+    NotificationStateUncertain:
+      description: |
+        `NOTIFICATION_STATE_UNCERTAIN`: aceite e falha de atualização
+        identificados; exige intervenção manual antes de nova tentativa.
+        `NOTIFICATION_RESULT_UNKNOWN`: resultado de envio desconhecido;
+        permite nova tentativa solicitada pelo usuário, com risco de duplicidade.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: NOTIFICATION_STATE_UNCERTAIN
+            message: A notificação foi aceita, mas o status não foi atualizado. É necessária intervenção manual.
+  schemas:
+    Code:
+      type: string
+      minLength: 1
+      maxLength: 5
+      description: Código cadastrado de técnico ou cliente.
+      example: ES
+    LocalDate:
+      type: string
+      format: date
+      description: Data civil da OS em America/Sao_Paulo, no formato YYYY-MM-DD.
+      example: '2026-11-29'
+    Time:
+      type: string
+      pattern: '^([01][0-9]|2[0-3]):(00|15|30|45)$'
+      description: Hora local no formato HH:mm, em intervalos de 15 minutos.
+      example: '10:15'
+    NullableTime:
+      type: string
+      nullable: true
+      pattern: '^([01][0-9]|2[0-3]):(00|15|30|45)$'
+      description: Hora local HH:mm em intervalos de 15 minutos, ou null.
+      example: '10:15'
+    Technician:
+      type: object
+      additionalProperties: false
+      required: [code, name, email, prefix]
+      properties:
+        code:
+          $ref: '#/components/schemas/Code'
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        prefix:
+          type: string
+          minLength: 2
+          maxLength: 2
+    Client:
+      type: object
+      additionalProperties: false
+      required: [code, name, contact, email]
+      properties:
+        code:
+          $ref: '#/components/schemas/Code'
+        name:
+          type: string
+          minLength: 1
+        contact:
+          type: string
+          minLength: 1
+          description: Responsável do cliente.
+        email:
+          type: string
+          format: email
+    ClientSummary:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code:
+          $ref: '#/components/schemas/Code'
+        name:
+          type: string
+    ClientPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClientSummary'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Cursor para a próxima página, ou null na última página.
+    Interval:
+      type: object
+      additionalProperties: false
+      description: Um intervalo pode ser incompleto enquanto a OS é rascunho.
+      properties:
+        start:
+          $ref: '#/components/schemas/NullableTime'
+        end:
+          $ref: '#/components/schemas/NullableTime'
+    SaveServiceOrder:
+      type: object
+      additionalProperties: false
+      required: [technicianCode, clientCode, date]
+      properties:
+        technicianCode:
+          $ref: '#/components/schemas/Code'
+        clientCode:
+          $ref: '#/components/schemas/Code'
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        openingTime:
+          $ref: '#/components/schemas/NullableTime'
+        closingTime:
+          $ref: '#/components/schemas/NullableTime'
+        intervals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Interval'
+        text:
+          type: string
+          nullable: true
+    CloseServiceOrder:
+      type: object
+      additionalProperties: false
+      required: [closingTime]
+      properties:
+        closingTime:
+          $ref: '#/components/schemas/Time'
+    CancelServiceOrder:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Motivo obrigatório, não composto apenas por espaços.
+    ServiceOrder:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - technicianCode
+        - clientCode
+        - date
+        - referenceCode
+        - status
+        - openingTime
+        - closingTime
+        - intervals
+        - text
+        - cancellationReason
+        - notificationState
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        technicianCode:
+          $ref: '#/components/schemas/Code'
+        clientCode:
+          $ref: '#/components/schemas/Code'
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        referenceCode:
+          type: string
+          minLength: 4
+          maxLength: 4
+          description: Prefixo do técnico seguido do dia da data com dois dígitos.
+          example: ES01
+        status:
+          type: string
+          enum: [rascunho, fechada, cancelada]
+        openingTime:
+          $ref: '#/components/schemas/NullableTime'
+        closingTime:
+          $ref: '#/components/schemas/NullableTime'
+        intervals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Interval'
+        text:
+          type: string
+          nullable: true
+        cancellationReason:
+          type: string
+          nullable: true
+        notificationState:
+          type: string
+          enum: [none, in_progress, result_unknown, manual_review_required]
+          description: |
+            Estado da operação de notificação. `none` indica que não há
+            operação pendente; `in_progress` bloqueia alterações; em
+            `result_unknown` o usuário pode tentar novamente, ciente do risco
+            de duplicidade; `manual_review_required` bloqueia alterações até
+            a intervenção manual.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ServiceOrderPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceOrder'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Cursor para a próxima página, ou null na última página.
+    NotificationReview:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - state
+        - serviceOrderId
+        - operation
+        - originalStatus
+        - createdAt
+        - resendMessageId
+        - closingTime
+        - cancellationReason
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum: [pending]
+        serviceOrderId:
+          type: string
+          format: uuid
+        operation:
+          type: string
+          enum: [close, cancel]
+        originalStatus:
+          type: string
+          enum: [rascunho, fechada]
+        createdAt:
+          type: string
+          format: date-time
+          description: Início da tentativa de notificação.
+        resendMessageId:
+          type: string
+          nullable: true
+          description: Identificador da mensagem no Resend, quando disponível.
+        closingTime:
+          $ref: '#/components/schemas/NullableTime'
+        cancellationReason:
+          type: string
+          nullable: true
+          description: Motivo informado na tentativa de cancelamento.
+    NotificationReviewPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationReview'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Cursor para a próxima página, ou null na última página.
+    ManualResolution:
+      type: object
+      additionalProperties: false
+      required: [action, resendVerified, justification]
+      properties:
+        action:
+          type: string
+          enum: [complete, allow_retry]
+          description: Concluir sem reenvio ou liberar nova tentativa.
+        resendVerified:
+          type: boolean
+          enum: [true]
+          description: Declaração de que a tentativa foi verificada no Resend.
+        justification:
+          type: string
+          minLength: 1
+          pattern: '\S'
+          description: Justificativa não vazia da decisão.
+    ManualResolutionResult:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - state
+        - serviceOrderId
+        - operation
+        - action
+        - resendVerified
+        - justification
+        - resultingStatus
+        - resolvedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador da revisão resolvida.
+        state:
+          type: string
+          enum: [resolved]
+        serviceOrderId:
+          type: string
+          format: uuid
+        operation:
+          type: string
+          enum: [close, cancel]
+        action:
+          type: string
+          enum: [complete, allow_retry]
+        resendVerified:
+          type: boolean
+          enum: [true]
+        justification:
+          type: string
+        resultingStatus:
+          type: string
+          enum: [rascunho, fechada, cancelada]
+        resolvedAt:
+          type: string
+          format: date-time
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Código estável adequado para tratamento pelo cliente.
+          enum:
+            - INVALID_REQUEST
+            - TECHNICIAN_NOT_FOUND
+            - CLIENT_NOT_FOUND
+            - INVALID_API_KEY
+            - NOT_FOUND
+            - CODE_ALREADY_EXISTS
+            - ORDER_STATE_CONFLICT
+            - OPERATION_IN_PROGRESS
+            - MANUAL_REVIEW_REQUIRED
+            - ORDER_VALIDATION_FAILED
+            - NOTIFICATION_FAILED
+            - NOTIFICATION_STATE_UNCERTAIN
+            - NOTIFICATION_RESULT_UNKNOWN
+            - INTERNAL_ERROR
+          example: INVALID_REQUEST
+        message:
+          type: string
+          description: Mensagem legível para o usuário.
+        requestId:
+          type: string
+          description: Identificador para suporte, quando disponível.

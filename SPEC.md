@@ -53,13 +53,17 @@ flowchart TD
     Fechar --> SalvarHora["Salvar hora de fechamento"]
     Fechar --> Validar["Validar e fechar OS"]
     Validar --> EmailFechamento["Enviar e-mail de fechamento"]
-    EmailFechamento -->|Sucesso| Fechada["OS fechada"]
-    EmailFechamento -->|Falha| Falha["Informar falha e permitir nova tentativa"]
+    EmailFechamento -->|Enviado e status salvo| Fechada["OS fechada"]
+    EmailFechamento -->|Falha confirmada no envio| Falha["Informar falha e permitir nova tentativa"]
+    EmailFechamento -->|Enviado, mas status não salvo| Incerta["Informar situação incerta e exigir intervenção manual"]
+    EmailFechamento -->|Resultado desconhecido| Desconhecida["Avisar risco de duplicidade e permitir tentativa solicitada"]
 
     Cancelar --> Motivo["Informar data e motivo"]
     Motivo --> EmailCancelamento["Enviar e-mail de cancelamento"]
-    EmailCancelamento -->|Sucesso| Cancelada["OS cancelada"]
-    EmailCancelamento -->|Falha| Falha
+    EmailCancelamento -->|Enviado e status salvo| Cancelada["OS cancelada"]
+    EmailCancelamento -->|Falha confirmada no envio| Falha
+    EmailCancelamento -->|Enviado, mas status não salvo| Incerta
+    EmailCancelamento -->|Resultado desconhecido| Desconhecida
 ```
 
 ### Abrir OS
@@ -68,7 +72,7 @@ Em uma página própria, mostrar a data selecionada e permitir informar ou alter
 
 ### Apontar Intervalo
 
-Em uma página própria, permitir informar ou alterar os horários inicial e final dos intervalos. Uma OS pode ter mais de um intervalo no mesmo dia.
+Em uma página própria, permitir informar ou alterar os horários inicial e final dos intervalos. Uma OS pode ter mais de um intervalo no mesmo dia. É possível salvar um intervalo com apenas início ou apenas fim, mas ambos são obrigatórios para fechar a OS.
 
 ### Texto OS
 
@@ -79,11 +83,12 @@ Em uma tela própria, permitir informar ou alterar o texto da OS.
 Em uma tela própria, solicitar a hora final da OS e apresentar dois botões:
 
 - **Salvar**: salva a hora de fechamento, sem encerrar a OS nem enviar e-mail.
-- **Fechar OS**: encerra a OS e envia um e-mail ao cliente, com cópia ao técnico, por meio do Resend. Se o envio falhar, a OS não deve ser fechada, permitindo uma nova tentativa.
+- **Fechar OS**: salva a hora de fechamento informada, envia um e-mail ao cliente, com cópia ao técnico, por meio do Resend e encerra a OS. Se o envio falhar, a OS não deve ser fechada e a hora informada permanece salva, permitindo uma nova tentativa.
 
 Ao solicitar o fechamento, validar que:
 
 - A hora de fechamento é posterior à hora de abertura.
+- Cada intervalo tem início e fim.
 - O início de cada intervalo é anterior ao seu fim.
 - Cada intervalo está entre a abertura e o fechamento da OS.
 - Os intervalos não se sobrepõem.
@@ -92,13 +97,21 @@ O total de horas do dia é o período entre abertura e fechamento, descontados o
 
 O e-mail deve conter código de referência, nome do técnico, data, horários de abertura, intervalos e fechamento, total de horas do dia e texto da OS. Em caso de falha no envio, informar o usuário na tela.
 
+Se o aceite do e-mail pelo Resend e a falha de atualização do status forem identificados, informar que a situação é incerta e exigir intervenção manual antes de nova tentativa. Se o resultado do envio não puder ser identificado, informar o risco de e-mail duplicado e permitir nova tentativa solicitada pelo usuário, sem reenvio automático.
+
+Enquanto aguarda intervenção manual, a OS pode ser consultada, mas não alterada, fechada ou cancelada. A pessoa responsável deve verificar o envio no Resend e registrar uma justificativa por meio da API administrativa. Ela pode concluir a operação sem reenviar o e-mail ou liberar uma nova tentativa, mantendo o status atual e ciente do risco de duplicidade. Será mantida apenas a justificativa da intervenção mais recente por OS, sem histórico completo.
+
 ### Cancelar OS
 
 Solicitar a data da OS a cancelar e o motivo obrigatório, considerando o técnico e o cliente selecionados. Permitir cancelar uma OS fechada e enviar um e-mail ao cliente, com cópia ao técnico, via Resend. A mensagem deve informar o técnico, a data, o motivo e o texto **OS CANCELADA**. Se o envio falhar, informar o usuário na tela e manter o status da OS, para que ele possa tentar novamente.
 
+Se o aceite do e-mail pelo Resend e a falha de atualização do status forem identificados, informar que a situação é incerta e exigir intervenção manual antes de nova tentativa. Se o resultado do envio não puder ser identificado, informar o risco de e-mail duplicado e permitir nova tentativa solicitada pelo usuário, sem reenvio automático.
+
+O mesmo procedimento administrativo e bloqueio de alterações aplicam-se ao cancelamento.
+
 ### Consultar OSs
 
-Solicitar mês/ano, código do técnico e cliente e apresentar a lista de OSs e seus respectivos status, filtrada por esses campos.
+Solicitar mês/ano obrigatório e, opcionalmente, código do técnico e cliente. Apresentar a lista paginada de OSs e seus respectivos status, filtrada pelos campos informados.
 
 ## Cadastros
 
