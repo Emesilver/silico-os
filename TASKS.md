@@ -20,7 +20,7 @@ Referências: [SPEC.md](./SPEC.md), [PLAN.md](./PLAN.md) e [CONSTITUTION.md](./C
 
 **Depende de:** milestone 1.
 
-- [ ] Criar a estrutura Next.js 15/React/TypeScript e o projeto AWS SAM para Node.js 24.
+- [x] Criar a estrutura Next.js 15/React/TypeScript e o projeto AWS SAM para Node.js 24.
 - [ ] Configurar build, verificação de tipos, lint e testes com comandos documentados.
 - [ ] Configurar execução local com SAM CLI e DynamoDB Local.
 - [ ] Implementar e documentar as variáveis de ambiente de local e produção, com falha explícita para configuração obrigatória ausente e sem versionar segredos.
