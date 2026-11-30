@@ -73,8 +73,9 @@ Por padrão, as operações da API exigem a chave em produção. Para cada nova
 operação pública prevista no [contrato](../openapi.yaml), configure
 `Auth.ApiKeyRequired: false` no evento SAM e inclua método e caminho em
 `publicRoutes` na validação local. Mantenha as operações administrativas
-protegidas nos dois ambientes. A API publica hoje apenas `GET /hello`; as
-operações de negócio serão implementadas nos itens posteriores.
+protegidas nos dois ambientes. Os endpoints de cadastro de técnicos e clientes
+seguem o [contrato](../openapi.yaml); as operações de OS serão implementadas
+nos itens posteriores.
 
 O CORS aceita somente a origem configurada em `CORS_ALLOWED_ORIGIN` e permite
 preflight sem chave. No perfil local, o parâmetro SAM `CorsAllowedOrigin`
@@ -87,7 +88,7 @@ Inicie a API com o perfil local. As credenciais abaixo são fictícias e usadas
 somente para a execução local:
 
 ```bash
-AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-2 \
+AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-1 \
   sam local start-api --config-env local
 ```
 
@@ -110,10 +111,12 @@ O frontend usa apenas a URL pública da API e não recebe credenciais AWS.
 
 O `sam build` e a execução local não criam nem modificam tabelas. A tabela
 local ainda precisa ser criada separadamente com o mesmo schema do template.
-O exemplo `hello-world` ainda não acessa o banco; os acessos serão
-implementados nos itens posteriores. A aplicação deverá usar o endpoint
-configurado para operações locais, sem alternar silenciosamente para o
-DynamoDB da AWS.
+Os cadastros usam o endpoint configurado para operações locais, sem alternar
+silenciosamente para o DynamoDB da AWS. As consultas individuais são
+consistentes; a listagem de clientes usa o GSI1, com consistência eventual.
+Ela retorna apenas código e nome e aceita `limit` e `cursor` conforme o
+contrato. A criação e a consulta individual exigem API key administrativa;
+a listagem de clientes é pública.
 
 If you prefer to use an integrated development environment (IDE) to build and test your application, you can use the AWS Toolkit.  
 The AWS Toolkit is an open source plug-in for popular IDEs that uses the SAM CLI to build and deploy serverless applications on AWS. The AWS Toolkit also adds a simplified step-through debugging experience for Lambda function code. See the following links to get started.
@@ -172,7 +175,7 @@ Test a single function by invoking it directly with a test event. An event is a 
 Run functions locally with the local profile:
 
 ```bash
-AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-2 \
+AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-1 \
   sam local invoke HelloWorldFunction --config-env local --event events/event.json
 ```
 

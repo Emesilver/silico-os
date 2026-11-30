@@ -1,0 +1,126 @@
+import { APIGatewayProxyEvent } from 'aws-lambda';
+import {
+    ConditionalCheckFailedException,
+    GetItemCommand,
+    PutItemCommand,
+    QueryCommand,
+} from '@aws-sdk/client-dynamodb';
+import { handleRegistration } from '../../registrations';
+import { AppConfig } from '../../config';
+
+const mockSend = jest.fn();
+jest.mock('@aws-sdk/client-dynamodb', () => {
+    const sdk = jest.requireActual('@aws-sdk/client-dynamodb');
+    return { ...sdk, DynamoDBClient: jest.fn().mockImplementation(() => ({ send: mockSend })) };
+});
+
+const config: AppConfig = {
+    environment: 'local',
+    region: 'us-east-1',
+    dynamodbEndpoint: 'http://localhost:8000',
+    tableName: 'test-table',
+    resendApiKey: 'fake',
+    resendFromEmail: 'test@example.com',
+    corsAllowedOrigin: 'http://localhost:3000',
+    localAdminApiKey: 'test',
+};
+
+function event(resource: string, method: string, extra: Partial<APIGatewayProxyEvent> = {}): APIGatewayProxyEvent {
+    return { resource, httpMethod: method, ...extra } as APIGatewayProxyEvent;
+}
+
+describe('cadastros', () => {
+    beforeEach(() => mockSend.mockReset());
+
+    it('cria cliente com índice e condição de unicidade', async () => {
+        mockSend.mockResolvedValue({});
+        const client = { code: 'C1', name: 'Cliente', contact: 'Pessoa', email: 'c@example.com' };
+        const result = await handleRegistration(event('/clients', 'POST', { body: JSON.stringify(client) }), config);
+        expect(result).toEqual({ statusCode: 201, body: client });
+        const command = mockSend.mock.calls[0][0] as PutItemCommand;
+        expect(command.input).toMatchObject({
+            ConditionExpression: 'attribute_not_exists(PK)',
+            Item: { PK: { S: 'CLIENT#C1' }, GSI1PK: { S: 'CLIENTS' }, GSI1SK: { S: 'CLIENT#C1' } },
+        });
+    });
+
+    it('retorna conflito ao tentar cadastrar código existente', async () => {
+        mockSend.mockRejectedValue(new ConditionalCheckFailedException({ message: 'duplicate', $metadata: {} }));
+        const body = JSON.stringify({ code: 'T1', name: 'Técnico', email: 't@example.com', prefix: 'AB' });
+        expect(await handleRegistration(event('/technicians', 'POST', { body }), config)).toMatchObject({
+            statusCode: 409,
+            body: { code: 'CODE_ALREADY_EXISTS' },
+        });
+    });
+
+    it('consulta técnico de forma consistente e retorna 404 quando ausente', async () => {
+        mockSend
+            .mockResolvedValueOnce({
+                Item: { code: { S: 'T1' }, name: { S: 'Nome' }, email: { S: 't@example.com' }, prefix: { S: 'AB' } },
+            })
+            .mockResolvedValueOnce({});
+        const request = event('/technicians/{code}', 'GET', { pathParameters: { code: 'T1' } });
+        expect(await handleRegistration(request, config)).toMatchObject({
+            statusCode: 200,
+            body: { code: 'T1', prefix: 'AB' },
+        });
+        expect((mockSend.mock.calls[0][0] as GetItemCommand).input.ConsistentRead).toBe(true);
+        expect(await handleRegistration(request, config)).toMatchObject({ statusCode: 404 });
+    });
+
+    it('pagina clientes sem expor contato ou e-mail', async () => {
+        mockSend
+            .mockResolvedValueOnce({
+                Items: [{ code: { S: 'C1' }, name: { S: 'Cliente' }, email: { S: 'private@example.com' } }],
+                LastEvaluatedKey: { PK: { S: 'CLIENT#C1' } },
+            })
+            .mockResolvedValueOnce({ Items: [] });
+        const first = await handleRegistration(
+            event('/clients', 'GET', { queryStringParameters: { limit: '1' } }),
+            config,
+        );
+        expect(first?.body).toEqual({ items: [{ code: 'C1', name: 'Cliente' }], nextCursor: expect.any(String) });
+        const cursor = (first?.body as { nextCursor: string }).nextCursor;
+        const second = await handleRegistration(
+            event('/clients', 'GET', { queryStringParameters: { cursor } }),
+            config,
+        );
+        expect(second?.body).toEqual({ items: [], nextCursor: null });
+        expect((mockSend.mock.calls[1][0] as QueryCommand).input.ExclusiveStartKey).toMatchObject({
+            PK: { S: 'CLIENT#C1' },
+            GSI1PK: { S: 'CLIENTS' },
+        });
+    });
+
+    it.each([{ limit: '0' }, { limit: '101' }, { cursor: 'not-valid!' }])(
+        'rejeita paginação inválida',
+        async (query) => {
+            expect(
+                await handleRegistration(event('/clients', 'GET', { queryStringParameters: query }), config),
+            ).toMatchObject({ statusCode: 400 });
+            expect(mockSend).not.toHaveBeenCalled();
+        },
+    );
+
+    it('rejeita corpo inválido antes de acessar o banco', async () => {
+        expect(await handleRegistration(event('/clients', 'POST', { body: '{' }), config)).toMatchObject({
+            statusCode: 400,
+            body: { code: 'INVALID_REQUEST' },
+        });
+        expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('retorna erro explícito em falha inesperada do banco', async () => {
+        const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        mockSend.mockRejectedValue(new Error('database unavailable'));
+        try {
+            expect(await handleRegistration(event('/clients', 'GET'), config)).toMatchObject({
+                statusCode: 500,
+                body: { code: 'INTERNAL_ERROR' },
+            });
+            expect(log).toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+        }
+    });
+});

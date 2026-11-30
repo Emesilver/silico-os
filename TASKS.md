@@ -36,7 +36,7 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 
 **Depende de:** milestones 1 e 2.
 
-- [ ] **3.1** Implementar criação e consulta de técnicos e clientes, incluindo listagem de clientes para seleção.
+- [x] **3.1** Implementar criação e consulta de técnicos e clientes, incluindo listagem de clientes para seleção.
 - [ ] **3.2** Validar códigos de até cinco caracteres, prefixo de técnico com dois caracteres e campos obrigatórios dos cadastros.
 - [ ] **3.3** Proteger as operações administrativas de cadastro com API key, conforme o contrato.
 - [ ] **3.4** Implementar acesso à tabela única para técnicos, clientes, OSs e reserva da combinação não cancelada.

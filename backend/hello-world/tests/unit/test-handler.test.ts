@@ -125,11 +125,10 @@ describe('Unit test for app handler', function () {
             resource: '/technicians',
             headers: { 'X-Api-Key': 'test-admin-key' },
         });
-        expect(result.statusCode).toBe(404);
+        expect(result.statusCode).toBe(400);
     });
 
     it.each([
-        ['GET', '/clients'],
         ['GET', '/service-orders'],
         ['PUT', '/service-orders'],
         ['GET', '/service-orders/{id}'],

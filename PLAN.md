@@ -33,7 +33,7 @@ Fora do escopo desta versão:
 Decisões confirmadas:
 
 - Next.js 15 com Node.js 24;
-- região AWS `us-east-2`;
+- região AWS `us-east-1`;
 - frontend hospedado no AWS Amplify;
 - API pelo URL gerado pelo API Gateway;
 - endpoints administrativos protegidos por API key;
@@ -52,7 +52,7 @@ O template associa a API à Lambda por integração proxy e concede à função 
 
 ### Configuração por ambiente
 
-Haverá dois ambientes: **local** e **produção**. Não haverá ambiente AWS de desenvolvimento ou homologação nesta versão. A região de produção será `us-east-2`, usando a conta AWS escolhida pelo responsável pelo projeto.
+Haverá dois ambientes: **local** e **produção**. Não haverá ambiente AWS de desenvolvimento ou homologação nesta versão. A região de produção será `us-east-1`, usando a conta AWS escolhida pelo responsável pelo projeto.
 
 | Configuração | Local | Produção |
 | --- | --- | --- |

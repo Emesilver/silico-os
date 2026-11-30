@@ -1,6 +1,7 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { isLocalRequestAllowed } from './api-security';
 import { loadConfig } from './config';
+import { handleRegistration } from './registrations';
 
 /**
  *
@@ -25,6 +26,10 @@ export const lambdaHandler = async (event: APIGatewayProxyEvent): Promise<APIGat
             headers,
             body: JSON.stringify({ code: 'INVALID_API_KEY', message: 'API key ausente ou inválida.' }),
         };
+    }
+    const registration = await handleRegistration(event, config);
+    if (registration) {
+        return { statusCode: registration.statusCode, headers, body: JSON.stringify(registration.body) };
     }
     if (event.resource !== '/hello' || event.httpMethod.toUpperCase() !== 'GET') {
         return {

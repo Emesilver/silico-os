@@ -170,6 +170,38 @@ Resources:
                 - dynamodb:Query
               Resource: !Sub '${ServiceTable.Arn}/index/*'
       Events:
+        CreateTechnician:
+          Type: Api
+          Properties:
+            Path: /technicians
+            Method: post
+            RestApiId: !Ref ServiceApi
+        GetTechnician:
+          Type: Api
+          Properties:
+            Path: /technicians/{code}
+            Method: get
+            RestApiId: !Ref ServiceApi
+        CreateClient:
+          Type: Api
+          Properties:
+            Path: /clients
+            Method: post
+            RestApiId: !Ref ServiceApi
+        GetClient:
+          Type: Api
+          Properties:
+            Path: /clients/{code}
+            Method: get
+            RestApiId: !Ref ServiceApi
+        ListClients:
+          Type: Api
+          Properties:
+            Path: /clients
+            Method: get
+            RestApiId: !Ref ServiceApi
+            Auth:
+              ApiKeyRequired: false
         HelloWorld:
           Type: Api # More info about API Event Source: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#api
           Properties:
