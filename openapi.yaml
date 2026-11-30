@@ -616,6 +616,7 @@ components:
       type: string
       minLength: 1
       maxLength: 5
+      pattern: '\S'
       description: Código cadastrado de técnico ou cliente.
       example: ES
     LocalDate:
@@ -644,6 +645,7 @@ components:
         name:
           type: string
           minLength: 1
+          pattern: '\S'
         email:
           type: string
           format: email
@@ -651,6 +653,7 @@ components:
           type: string
           minLength: 2
           maxLength: 2
+          pattern: '\S'
     Client:
       type: object
       additionalProperties: false
@@ -661,9 +664,11 @@ components:
         name:
           type: string
           minLength: 1
+          pattern: '\S'
         contact:
           type: string
           minLength: 1
+          pattern: '\S'
           description: Responsável do cliente.
         email:
           type: string

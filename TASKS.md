@@ -37,11 +37,11 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 **Depende de:** milestones 1 e 2.
 
 - [x] **3.1** Implementar criação e consulta de técnicos e clientes, incluindo listagem de clientes para seleção.
-- [ ] **3.2** Validar códigos de até cinco caracteres, prefixo de técnico com dois caracteres e campos obrigatórios dos cadastros.
-- [ ] **3.3** Proteger as operações administrativas de cadastro com API key, conforme o contrato.
-- [ ] **3.4** Implementar acesso à tabela única para técnicos, clientes, OSs e reserva da combinação não cancelada.
-- [ ] **3.5** Garantir, com transação/escrita condicional, no máximo uma OS não cancelada por técnico, cliente e data, inclusive em criação concorrente.
-- [ ] **3.6** Testar cadastros, códigos inválidos, unicidade concorrente e liberação da reserva somente após cancelamento.
+- [x] **3.2** Validar códigos de até cinco caracteres, prefixo de técnico com dois caracteres e campos obrigatórios dos cadastros.
+- [x] **3.3** Proteger as operações administrativas de cadastro com API key, conforme o contrato.
+- [x] **3.4** Implementar acesso à tabela única para técnicos, clientes, OSs e reserva da combinação não cancelada.
+- [x] **3.5** Garantir, com transação/escrita condicional, no máximo uma OS não cancelada por técnico, cliente e data, inclusive em criação concorrente.
+- [x] **3.6** Testar cadastros, códigos inválidos e unicidade concorrente.
 
 **Conclusão:** cadastros e persistência funcionam localmente e as regras de unicidade são verificadas por testes.
 
@@ -55,7 +55,7 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 - [ ] **4.4** Permitir múltiplos intervalos, inclusive incompletos no rascunho, e salvar hora de fechamento sem encerrar a OS ou enviar e-mail.
 - [ ] **4.5** Implementar consulta da OS não cancelada por técnico, cliente e data e consulta paginada por mês/ano obrigatório, com técnico e cliente opcionais, incluindo status e OSs canceladas.
 - [ ] **4.6** Impedir edição e reabertura de OS fechada ou cancelada; permitir cancelamento de OS fechada no fluxo apropriado.
-- [ ] **4.7** Testar criação após cancelamento, bloqueio após fechamento, validações de data/horário e paginação.
+- [ ] **4.7** Testar bloqueio após fechamento, validações de data/horário e paginação.
 
 **Conclusão:** a API permite apontar e consultar OSs, preservando as regras de identidade, status e horário.
 
@@ -72,6 +72,7 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 - [ ] **5.7** Implementar revisão manual via API administrativa: consulta paginada, bloqueio da OS, verificação declarada e justificativa, conclusão sem reenvio ou liberação de nova tentativa, preservando apenas a resolução mais recente.
 - [ ] **5.8** Testar sucesso, falha e repetição das operações, inclusive concorrência, resultado desconhecido e falha de persistência após envio.
 - [ ] **5.9** Testar ambas as resoluções manuais, repetição e conflitos, bloqueio de alterações e acesso administrativo por API key.
+- [ ] **5.10** Testar liberação da reserva somente após cancelamento bem-sucedido e criação de nova OS após cancelamento.
 
 **Conclusão:** fechamento e cancelamento respeitam as validações, notificações e regras de status, com falhas informadas.
 

@@ -2,9 +2,10 @@
 
 This project contains source code and supporting files for a serverless application that you can deploy with the SAM CLI. It includes the following files and folders.
 
-- hello-world - Code for the application's Lambda function written in TypeScript.
+- service-os-api - Code for the API Lambda function written in TypeScript.
+- hello-world - Existing Lambda retained temporarily for the `/hello` endpoint.
 - events - Invocation events that you can use to invoke the function.
-- hello-world/tests - Unit tests for the application code. 
+- service-os-api/tests and hello-world/tests - Unit tests for the Lambda functions.
 - template.yaml - A template that defines the application's AWS resources.
 
 The application uses several AWS resources, including Lambda functions and an API Gateway API. These resources are defined in the `template.yaml` file in this project. You can update the template to add AWS resources through the same deployment process that updates your application code.
@@ -15,6 +16,12 @@ Com Node.js 24 e SAM CLI, instale as dependências e execute as verificações a
 partir deste diretório:
 
 ```bash
+cd service-os-api
+npm ci
+npm run typecheck
+npm run lint
+npm test
+cd ..
 cd hello-world
 npm ci
 npm run typecheck
@@ -23,6 +30,16 @@ npm test
 cd ..
 sam build
 ```
+
+Para testar cadastros e concorrência, com o DynamoDB Local disponível em
+`http://127.0.0.1:8000`, execute em `backend/service-os-api`:
+
+```bash
+npm run test:integration
+```
+
+Os testes criam tabelas temporárias com nomes aleatórios e tentam removê-las
+ao terminar; uma interrupção abrupta pode exigir limpeza manual dessas tabelas.
 
 O lint verifica os arquivos TypeScript sem modificá-los. `sam build` prepara
 os artefatos localmente; não realiza deploy. Toda execução de deploy para AWS
@@ -104,8 +121,11 @@ O template define uma única tabela DynamoDB, com os índices descritos no
 a stack ou substituí-la. Trocar o nome cria outra tabela, sem migrar os dados.
 Somente uma pessoa humana pode executar o deploy.
 
-O API Gateway invoca a Lambda por integração proxy, sem acesso direto ao
-DynamoDB. A função recebe permissões para consultar e modificar itens somente
+O API Gateway invoca as Lambdas por integração proxy, sem acesso direto ao
+DynamoDB. A função `service-os-api` atende os cadastros; a função antiga
+`HelloWorldFunction` permanece para `/hello` até uma etapa posterior. O nome
+físico `service-os-api` deve estar disponível na conta e região antes do deploy.
+As funções recebem permissões para consultar e modificar itens somente
 na tabela da stack, inclusive em transações, e consultar seus índices.
 O frontend usa apenas a URL pública da API e não recebe credenciais AWS.
 
@@ -117,6 +137,10 @@ consistentes; a listagem de clientes usa o GSI1, com consistência eventual.
 Ela retorna apenas código e nome e aceita `limit` e `cursor` conforme o
 contrato. A criação e a consulta individual exigem API key administrativa;
 a listagem de clientes é pública.
+
+A camada de persistência de OS permite criar rascunho e reserva na mesma
+transação e consultar cada um com leitura consistente. As regras de atualização,
+cancelamento e os endpoints de OS serão implementados nas próximas tarefas.
 
 If you prefer to use an integrated development environment (IDE) to build and test your application, you can use the AWS Toolkit.  
 The AWS Toolkit is an open source plug-in for popular IDEs that uses the SAM CLI to build and deploy serverless applications on AWS. The AWS Toolkit also adds a simplified step-through debugging experience for Lambda function code. See the following links to get started.
@@ -168,7 +192,7 @@ Build your application with the `sam build` command.
 backend$ sam build
 ```
 
-The SAM CLI installs dependencies defined in `hello-world/package.json`, compiles TypeScript with esbuild, creates a deployment package, and saves it in the `.aws-sam/build` folder.
+The SAM CLI installs each function's dependencies, compiles TypeScript with esbuild, creates deployment packages, and saves them in the `.aws-sam/build` folder.
 
 Test a single function by invoking it directly with a test event. An event is a JSON document that represents the input that the function receives from the event source. Test events are included in the `events` folder in this project.
 
@@ -209,12 +233,12 @@ You can find more information and examples about filtering Lambda function logs 
 
 ## Unit tests
 
-Tests are defined in the `hello-world/tests` folder in this project. Use NPM to install the [Jest test framework](https://jestjs.io/) and run unit tests.
+Tests are defined in the `service-os-api/tests` and `hello-world/tests` folders. Use NPM to install the [Jest test framework](https://jestjs.io/) and run unit tests.
 
 ```bash
-backend$ cd hello-world
-hello-world$ npm install
-hello-world$ npm run test
+backend$ cd service-os-api
+service-os-api$ npm ci
+service-os-api$ npm test
 ```
 
 ## Cleanup

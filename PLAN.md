@@ -160,9 +160,13 @@ Usar uma única tabela DynamoDB, com chave primária composta por `PK` e `SK`.
   - `SK = METADATA`;
   - atributos do domínio: identificador, técnico, cliente, data, referência, status, horários, intervalos, texto e motivo de cancelamento.
 - Reserva da combinação não cancelada:
-  - `PK = ACTIVE#<técnico>#<cliente>#<data>`;
+  - `PK = ACTIVE#<técnico codificado>#<cliente codificado>#<data>`;
   - `SK = SO`;
   - atributo `serviceOrderId` para referenciar a OS não cancelada.
+
+Na chave de reserva, codificar `%` como `%25` e `#` como `%23` nos códigos
+de técnico e cliente, preservando os demais caracteres. Isso impede colisões
+entre combinações que contenham o separador, sem alterar os códigos exibidos.
 
 A reserva garante que exista no máximo uma OS não cancelada para uma combinação técnico, cliente e data:
 
@@ -175,6 +179,7 @@ Após o cancelamento, uma nova OS poderá criar outra reserva para a combinaçã
 ### Concorrência e notificações
 
 - Criar OS e reserva em uma transação condicional. Se duas criações disputarem a mesma combinação, somente uma pode criar a reserva; a outra deve consultar a OS resultante ou receber conflito, sem criar uma segunda OS não cancelada.
+- A camada de persistência distingue reserva já existente de conflito transacional concorrente; falhas não identificadas são propagadas, sem presumir que a reserva foi criada.
 - Para edições concorrentes de uma OS em rascunho, prevalece o último salvamento processado. Campos omitidos não são alterados; campos enviados são substituídos, inclusive a lista inteira de intervalos. Não há rejeição por versão antiga, portanto alterações podem ser sobrescritas.
 - O salvamento por combinação continua sendo uma operação de criação ou atualização. Se a OS tiver sido cancelada antes de um salvamento antigo ser processado, esse salvamento poderá criar uma nova OS para a mesma combinação.
 - Serializar fechamento e cancelamento com as demais alterações da mesma OS. Enquanto uma operação de notificação estiver em andamento, recusar alterações e outras tentativas de fechar ou cancelar com conflito, sem enviar outro e-mail.
