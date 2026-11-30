@@ -274,7 +274,9 @@ paths:
       description: |
         Retorna OS em qualquer status, inclusive cancelada, com estado de
         notificação obtido de leitura consistente. Uma operação interrompida
-        deve poder ser identificada como resultado desconhecido.
+        deve poder ser identificada como resultado desconhecido. Uma tentativa
+        ainda em andamento após 60 segundos é recuperada nesta leitura como
+        resultado desconhecido, sem reenvio automático.
       responses:
         '200':
           description: OS encontrada.

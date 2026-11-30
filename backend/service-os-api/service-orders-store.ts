@@ -1,10 +1,15 @@
 import {
     AttributeValue,
+    ConditionalCheckFailedException,
     DynamoDBClient,
     GetItemCommand,
+    QueryCommand,
     TransactionCanceledException,
+    TransactGetItemsCommand,
     TransactWriteItemsCommand,
+    UpdateItemCommand,
 } from '@aws-sdk/client-dynamodb';
+import { randomUUID } from 'crypto';
 
 export interface ServiceOrder {
     id: string;
@@ -23,7 +28,8 @@ export interface ServiceOrder {
     updatedAt: string;
 }
 
-type NewServiceOrder = ServiceOrder & { status: 'rascunho'; notificationState: 'none' };
+export type NewServiceOrder = ServiceOrder & { status: 'rascunho'; notificationState: 'none' };
+export type OrderChanges = Partial<Pick<ServiceOrder, 'openingTime' | 'closingTime' | 'intervals' | 'text'>>;
 type Item = Record<string, AttributeValue>;
 
 export class ServiceOrderReservationConflict extends Error {
@@ -44,7 +50,7 @@ function component(value: string): string {
     return value.replace(/[%#]/g, (character) => (character === '%' ? '%25' : '%23'));
 }
 
-function reservationKey(technicianCode: string, clientCode: string, date: string): Item {
+export function reservationKey(technicianCode: string, clientCode: string, date: string): Item {
     return {
         PK: { S: `ACTIVE#${component(technicianCode)}#${component(clientCode)}#${date}` },
         SK: { S: 'SO' },
@@ -89,6 +95,7 @@ function orderItem(order: NewServiceOrder): Item {
         notificationState: { S: order.notificationState },
         createdAt: { S: order.createdAt },
         updatedAt: { S: order.updatedAt },
+        revision: { S: randomUUID() },
     };
 }
 
@@ -103,7 +110,7 @@ function nullableString(item: Item, name: string): string | null {
     return requiredString(item, name);
 }
 
-function readOrder(item: Item): ServiceOrder {
+export function readOrder(item: Item): ServiceOrder {
     const status = requiredString(item, 'status');
     const notificationState = requiredString(item, 'notificationState');
     if (status !== 'rascunho' && status !== 'fechada' && status !== 'cancelada')
@@ -140,6 +147,180 @@ function readOrder(item: Item): ServiceOrder {
         createdAt: requiredString(item, 'createdAt'),
         updatedAt: requiredString(item, 'updatedAt'),
     };
+}
+
+async function recoverInterrupted(client: DynamoDBClient, tableName: string, item: Item): Promise<Item | undefined> {
+    if (item.notificationState?.S !== 'in_progress') return item;
+    const expiresAt = requiredString(item, 'attemptExpiresAt');
+    const attemptId = requiredString(item, 'attemptId');
+    if (!Number.isFinite(Date.parse(expiresAt))) throw new Error('Prazo de notificação inválido');
+    if (Date.now() < Date.parse(expiresAt)) return item;
+    try {
+        const result = await client.send(
+            new UpdateItemCommand({
+                TableName: tableName,
+                Key: { PK: item.PK, SK: item.SK },
+                UpdateExpression: 'SET #state = :unknown, #updated = :updated, #revision = :revision',
+                ConditionExpression: '#state = :progress AND #attempt = :attempt AND #expires = :expires',
+                ExpressionAttributeNames: {
+                    '#state': 'notificationState',
+                    '#attempt': 'attemptId',
+                    '#expires': 'attemptExpiresAt',
+                    '#updated': 'updatedAt',
+                    '#revision': 'revision',
+                },
+                ExpressionAttributeValues: {
+                    ':unknown': { S: 'result_unknown' },
+                    ':progress': { S: 'in_progress' },
+                    ':attempt': { S: attemptId },
+                    ':expires': { S: expiresAt },
+                    ':updated': { S: new Date().toISOString() },
+                    ':revision': { S: randomUUID() },
+                },
+                ReturnValues: 'ALL_NEW',
+            }),
+        );
+        if (!result.Attributes) throw new Error('Recuperação de notificação sem resultado');
+        return result.Attributes;
+    } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) return undefined;
+        throw error;
+    }
+}
+
+export async function getActiveServiceOrder(
+    client: DynamoDBClient,
+    tableName: string,
+    technicianCode: string,
+    clientCode: string,
+    date: string,
+): Promise<ServiceOrder | undefined> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const id = await getActiveServiceOrderId(client, tableName, technicianCode, clientCode, date);
+        if (!id) return undefined;
+        const result = await client.send(
+            new TransactGetItemsCommand({
+                TransactItems: [
+                    { Get: { TableName: tableName, Key: reservationKey(technicianCode, clientCode, date) } },
+                    { Get: { TableName: tableName, Key: { PK: { S: `SO#${id}` }, SK: { S: 'METADATA' } } } },
+                ],
+            }),
+        );
+        const reservation = result.Responses?.[0]?.Item;
+        if (!reservation || requiredString(reservation, 'serviceOrderId') !== id) continue;
+        let item = result.Responses?.[1]?.Item;
+        if (!item) throw new Error('Reserva aponta para OS inexistente');
+        item = await recoverInterrupted(client, tableName, item);
+        if (!item) continue;
+        const order = readOrder(item);
+        if (
+            order.id !== id ||
+            order.technicianCode !== technicianCode ||
+            order.clientCode !== clientCode ||
+            order.date !== date ||
+            order.status === 'cancelada'
+        )
+            throw new Error('Reserva de OS inconsistente');
+        return order;
+    }
+    throw new ServiceOrderConcurrentCreationConflict();
+}
+
+export async function updateDraft(
+    client: DynamoDBClient,
+    tableName: string,
+    id: string,
+    changes: OrderChanges,
+    updatedAt: string,
+): Promise<ServiceOrder> {
+    const names: Record<string, string> = {
+        '#status': 'status',
+        '#notification': 'notificationState',
+        '#updated': 'updatedAt',
+        '#revision': 'revision',
+    };
+    const values: Item = {
+        ':draft': { S: 'rascunho' },
+        ':none': { S: 'none' },
+        ':unknown': { S: 'result_unknown' },
+        ':updated': { S: updatedAt },
+        ':revision': { S: randomUUID() },
+    };
+    const assignments = ['#updated = :updated', '#revision = :revision'];
+    for (const field of ['openingTime', 'closingTime', 'intervals', 'text'] as const) {
+        const value = changes[field];
+        if (value === undefined) continue;
+        names[`#${field}`] = field;
+        if (field === 'intervals' && Array.isArray(value)) {
+            values[`:${field}`] = {
+                L: value.map((interval) => ({
+                    M: {
+                        ...(interval.start !== undefined ? { start: nullable(interval.start) } : {}),
+                        ...(interval.end !== undefined ? { end: nullable(interval.end) } : {}),
+                    },
+                })),
+            };
+        } else if (typeof value === 'string' || value === null) {
+            values[`:${field}`] = nullable(value);
+        } else {
+            throw new Error('Alteração de OS inválida');
+        }
+        assignments.push(`#${field} = :${field}`);
+    }
+    const result = await client.send(
+        new UpdateItemCommand({
+            TableName: tableName,
+            Key: { PK: { S: `SO#${id}` }, SK: { S: 'METADATA' } },
+            UpdateExpression: `SET ${assignments.join(', ')}`,
+            ConditionExpression: '#status = :draft AND (#notification = :none OR #notification = :unknown)',
+            ExpressionAttributeNames: names,
+            ExpressionAttributeValues: values,
+            ReturnValues: 'ALL_NEW',
+        }),
+    );
+    if (!result.Attributes) throw new Error('Atualização de OS sem resultado');
+    return readOrder(result.Attributes);
+}
+
+export function orderIndex(
+    month: string,
+    technicianCode: string | undefined,
+    clientCode: string | undefined,
+): { index: string; partition: string } {
+    const index = technicianCode && clientCode ? 'GSI3' : technicianCode ? 'GSI1' : clientCode ? 'GSI2' : 'GSIMonth';
+    const partition =
+        technicianCode && clientCode
+            ? `TECH#${technicianCode}#CLIENT#${clientCode}`
+            : technicianCode
+            ? `TECH#${technicianCode}`
+            : clientCode
+            ? `CLIENT#${clientCode}`
+            : `MONTH#${month}`;
+    return { index, partition };
+}
+
+export async function listServiceOrders(
+    client: DynamoDBClient,
+    tableName: string,
+    month: string,
+    technicianCode: string | undefined,
+    clientCode: string | undefined,
+    limit: number,
+    startKey?: Item,
+): Promise<{ items: ServiceOrder[]; lastKey?: Item }> {
+    const { index, partition } = orderIndex(month, technicianCode, clientCode);
+    const result = await client.send(
+        new QueryCommand({
+            TableName: tableName,
+            IndexName: index,
+            KeyConditionExpression: '#pk = :pk AND begins_with(#sk, :month)',
+            ExpressionAttributeNames: { '#pk': `${index}PK`, '#sk': `${index}SK` },
+            ExpressionAttributeValues: { ':pk': { S: partition }, ':month': { S: `DATE#${month}-` } },
+            Limit: limit,
+            ExclusiveStartKey: startKey,
+        }),
+    );
+    return { items: (result.Items || []).map(readOrder), lastKey: result.LastEvaluatedKey };
 }
 
 export async function createServiceOrder(
@@ -195,14 +376,19 @@ export async function getServiceOrder(
     tableName: string,
     id: string,
 ): Promise<ServiceOrder | undefined> {
-    const result = await client.send(
-        new GetItemCommand({
-            TableName: tableName,
-            Key: { PK: { S: `SO#${id}` }, SK: { S: 'METADATA' } },
-            ConsistentRead: true,
-        }),
-    );
-    return result.Item ? readOrder(result.Item) : undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const result = await client.send(
+            new GetItemCommand({
+                TableName: tableName,
+                Key: { PK: { S: `SO#${id}` }, SK: { S: 'METADATA' } },
+                ConsistentRead: true,
+            }),
+        );
+        if (!result.Item) return undefined;
+        const item = await recoverInterrupted(client, tableName, result.Item);
+        if (item) return readOrder(item);
+    }
+    throw new ServiceOrderConcurrentCreationConflict();
 }
 
 export async function getActiveServiceOrderId(

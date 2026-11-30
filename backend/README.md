@@ -31,7 +31,7 @@ cd ..
 sam build
 ```
 
-Para testar cadastros e concorrência, com o DynamoDB Local disponível em
+Para testar cadastros, OSs e concorrência, com o DynamoDB Local disponível em
 `http://127.0.0.1:8000`, execute em `backend/service-os-api`:
 
 ```bash
@@ -90,9 +90,8 @@ Por padrão, as operações da API exigem a chave em produção. Para cada nova
 operação pública prevista no [contrato](../openapi.yaml), configure
 `Auth.ApiKeyRequired: false` no evento SAM e inclua método e caminho em
 `publicRoutes` na validação local. Mantenha as operações administrativas
-protegidas nos dois ambientes. Os endpoints de cadastro de técnicos e clientes
-seguem o [contrato](../openapi.yaml); as operações de OS serão implementadas
-nos itens posteriores.
+protegidas nos dois ambientes. Os endpoints de cadastro, OS e revisão de
+notificações seguem o [contrato](../openapi.yaml).
 
 O CORS aceita somente a origem configurada em `CORS_ALLOWED_ORIGIN` e permite
 preflight sem chave. No perfil local, o parâmetro SAM `CorsAllowedOrigin`
@@ -122,7 +121,8 @@ a stack ou substituí-la. Trocar o nome cria outra tabela, sem migrar os dados.
 Somente uma pessoa humana pode executar o deploy.
 
 O API Gateway invoca as Lambdas por integração proxy, sem acesso direto ao
-DynamoDB. A função `service-os-api` atende os cadastros; a função antiga
+DynamoDB. A função `service-os-api` atende os cadastros e as operações de OS
+implementadas; a função antiga
 `HelloWorldFunction` permanece para `/hello` até uma etapa posterior. O nome
 físico `service-os-api` deve estar disponível na conta e região antes do deploy.
 As funções recebem permissões para consultar e modificar itens somente
@@ -138,9 +138,37 @@ Ela retorna apenas código e nome e aceita `limit` e `cursor` conforme o
 contrato. A criação e a consulta individual exigem API key administrativa;
 a listagem de clientes é pública.
 
-A camada de persistência de OS permite criar rascunho e reserva na mesma
-transação e consultar cada um com leitura consistente. As regras de atualização,
-cancelamento e os endpoints de OS serão implementados nas próximas tarefas.
+A API cria o rascunho e sua reserva na mesma transação e permite atualização
+parcial apenas de rascunhos. A consulta por ID ou combinação usa leitura
+consistente; a listagem mensal paginada usa índices de consistência eventual e
+inclui OSs canceladas. O salvamento da hora de fechamento não fecha a OS nem
+envia e-mail.
+
+## Fechamento, cancelamento e revisão
+
+`POST /service-orders/{id}/close` recebe `{"closingTime":"17:00"}` e valida a
+OS antes de enviar o e-mail. `POST /service-orders/{id}/cancel` recebe
+`{"reason":"motivo"}`. Ambos enviam pelo Resend ao cliente com cópia para o
+técnico; o cancelamento libera a reserva apenas após o aceite e a atualização
+transacional. **A execução local também envia e-mails reais**: confirme os
+destinatários antes de testar. Os testes automatizados simulam o Resend.
+
+Se o envio falhar, a OS mantém o status; no fechamento, a hora informada
+permanece salva. Um resultado desconhecido permite nova tentativa, mas pode
+causar e-mail duplicado. Uma tentativa interrompida permanece bloqueada até
+60 segundos após seu início; na próxima leitura consistente da OS por ID ou
+combinação, passa a `result_unknown`. A Lambda tem timeout de 30 segundos,
+que deve permanecer inferior ao prazo de recuperação.
+
+Quando o aceite é identificado mas a atualização do status falha, a API tenta
+registrar uma revisão e bloquear a OS. Uma pessoa autorizada deve consultar
+`GET /admin/notification-reviews`, verificar o envio no Resend e usar
+`POST /admin/notification-reviews/{reviewId}/resolve` com `resendVerified: true`,
+justificativa e ação `complete` ou `allow_retry`, conforme o
+[contrato](../openapi.yaml). Essas operações exigem a API key administrativa;
+ela não identifica a pessoa nem comprova a verificação. Se também não for
+possível registrar a revisão, o estado poderá ser recuperado como resultado
+desconhecido e uma repetição poderá duplicar o envio.
 
 If you prefer to use an integrated development environment (IDE) to build and test your application, you can use the AWS Toolkit.  
 The AWS Toolkit is an open source plug-in for popular IDEs that uses the SAM CLI to build and deploy serverless applications on AWS. The AWS Toolkit also adds a simplified step-through debugging experience for Lambda function code. See the following links to get started.

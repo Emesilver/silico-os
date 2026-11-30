@@ -8,15 +8,12 @@ import {
 import { APIGatewayProxyEvent } from 'aws-lambda';
 import { AppConfig } from './config';
 import { createDynamoDbClient } from './dynamodb';
+import { isCode } from './validation';
 
 type Registration = { code: string; name: string; email: string } & ({ prefix: string } | { contact: string });
 type ApiResult = { statusCode: number; body: object };
 
 class InvalidRequest extends Error {}
-
-function isCode(value: unknown): value is string {
-    return typeof value === 'string' && value.trim().length > 0 && Array.from(value).length <= 5;
-}
 
 function parseRegistration(event: APIGatewayProxyEvent, kind: 'technician' | 'client'): Registration {
     let input: unknown;

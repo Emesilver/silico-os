@@ -1,7 +1,9 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { isLocalRequestAllowed } from './api-security';
 import { loadConfig } from './config';
+import { handleNotifications } from './notifications';
 import { handleRegistration } from './registrations';
+import { handleServiceOrder } from './service-orders';
 
 /**
  *
@@ -30,6 +32,14 @@ export const lambdaHandler = async (event: APIGatewayProxyEvent): Promise<APIGat
     const registration = await handleRegistration(event, config);
     if (registration) {
         return { statusCode: registration.statusCode, headers, body: JSON.stringify(registration.body) };
+    }
+    const serviceOrder = await handleServiceOrder(event, config);
+    if (serviceOrder) {
+        return { statusCode: serviceOrder.statusCode, headers, body: JSON.stringify(serviceOrder.body) };
+    }
+    const notification = await handleNotifications(event, config);
+    if (notification) {
+        return { statusCode: notification.statusCode, headers, body: JSON.stringify(notification.body) };
     }
     return {
         statusCode: 404,

@@ -49,13 +49,13 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 
 **Depende de:** milestone 3.
 
-- [ ] **4.1** Implementar data e horário no fuso de São Paulo e arredondamento para `00`, `15`, `30` e `45`, incluindo os limites de cinco minutos e de meia-noite.
-- [ ] **4.2** Implementar criação e atualização parcial de OS, validando o técnico cadastrado e preservando a data imutável.
-- [ ] **4.3** Gerar UUID interno e código de referência pelo prefixo do técnico e dia da OS.
-- [ ] **4.4** Permitir múltiplos intervalos, inclusive incompletos no rascunho, e salvar hora de fechamento sem encerrar a OS ou enviar e-mail.
-- [ ] **4.5** Implementar consulta da OS não cancelada por técnico, cliente e data e consulta paginada por mês/ano obrigatório, com técnico e cliente opcionais, incluindo status e OSs canceladas.
-- [ ] **4.6** Impedir edição e reabertura de OS fechada ou cancelada; permitir cancelamento de OS fechada no fluxo apropriado.
-- [ ] **4.7** Testar bloqueio após fechamento, validações de data/horário e paginação.
+- [x] **4.1** Implementar data e horário no fuso de São Paulo e arredondamento para `00`, `15`, `30` e `45`, incluindo os limites de cinco minutos e de meia-noite.
+- [x] **4.2** Implementar criação e atualização parcial de OS, validando o técnico cadastrado e preservando a data imutável.
+- [x] **4.3** Gerar UUID interno e código de referência pelo prefixo do técnico e dia da OS.
+- [x] **4.4** Permitir múltiplos intervalos, inclusive incompletos no rascunho, e salvar hora de fechamento sem encerrar a OS ou enviar e-mail.
+- [x] **4.5** Implementar consulta da OS não cancelada por técnico, cliente e data e consulta paginada por mês/ano obrigatório, com técnico e cliente opcionais, incluindo status e OSs canceladas.
+- [x] **4.6** Impedir edição e reabertura de OS fechada ou cancelada. O cancelamento de OS fechada será implementado no item 5.5.
+- [x] **4.7** Testar bloqueio após fechamento, validações de data/horário e paginação.
 
 **Conclusão:** a API permite apontar e consultar OSs, preservando as regras de identidade, status e horário.
 
@@ -63,16 +63,16 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 
 **Depende de:** milestones 1 e 4.
 
-- [ ] **5.1** Validar campos obrigatórios, início e fim de cada intervalo, ordem dos horários, limites e sobreposição dos intervalos no fechamento.
-- [ ] **5.2** Calcular o total diário descontando os intervalos.
-- [ ] **5.3** Integrar o Resend com remetente `noreply@menumvip.com.br`, envio ao cliente e cópia ao técnico.
-- [ ] **5.4** Montar e-mail de fechamento com referência, técnico, data, horários, intervalos, total e texto da OS.
-- [ ] **5.5** Implementar cancelamento de OS aberta ou fechada, com motivo obrigatório e e-mail contendo técnico, data, motivo e `OS CANCELADA`.
-- [ ] **5.6** Aplicar a estratégia de concorrência e repetição definida no milestone 1; manter o status e, no fechamento, a hora informada em caso de falha de envio, permitindo nova tentativa.
-- [ ] **5.7** Implementar revisão manual via API administrativa: consulta paginada, bloqueio da OS, verificação declarada e justificativa, conclusão sem reenvio ou liberação de nova tentativa, preservando apenas a resolução mais recente.
-- [ ] **5.8** Testar sucesso, falha e repetição das operações, inclusive concorrência, resultado desconhecido e falha de persistência após envio.
-- [ ] **5.9** Testar ambas as resoluções manuais, repetição e conflitos, bloqueio de alterações e acesso administrativo por API key.
-- [ ] **5.10** Testar liberação da reserva somente após cancelamento bem-sucedido e criação de nova OS após cancelamento.
+- [x] **5.1** Validar campos obrigatórios, início e fim de cada intervalo, ordem dos horários, limites e sobreposição dos intervalos no fechamento.
+- [x] **5.2** Calcular o total diário descontando os intervalos.
+- [x] **5.3** Integrar o Resend com remetente `noreply@menumvip.com.br`, envio ao cliente e cópia ao técnico.
+- [x] **5.4** Montar e-mail de fechamento com referência, técnico, data, horários, intervalos, total e texto da OS.
+- [x] **5.5** Implementar cancelamento de OS aberta ou fechada, com motivo obrigatório e e-mail contendo técnico, data, motivo e `OS CANCELADA`.
+- [x] **5.6** Aplicar a estratégia de concorrência e repetição definida no milestone 1; manter o status e, no fechamento, a hora informada em caso de falha de envio, permitindo nova tentativa.
+- [x] **5.7** Implementar revisão manual via API administrativa: consulta paginada, bloqueio da OS, verificação declarada e justificativa, conclusão sem reenvio ou liberação de nova tentativa, preservando apenas a resolução mais recente.
+- [x] **5.8** Testar sucesso, falha e repetição das operações, inclusive concorrência, resultado desconhecido e falha de persistência após envio.
+- [x] **5.9** Testar ambas as resoluções manuais, repetição e conflitos, bloqueio de alterações e acesso administrativo por API key.
+- [x] **5.10** Testar liberação da reserva somente após cancelamento bem-sucedido e criação de nova OS após cancelamento.
 
 **Conclusão:** fechamento e cancelamento respeitam as validações, notificações e regras de status, com falhas informadas.
 

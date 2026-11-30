@@ -143,14 +143,22 @@ describe('Unit test for app handler', function () {
     });
 
     it.each([
-        ['GET', '/service-orders'],
-        ['PUT', '/service-orders'],
-        ['GET', '/service-orders/{id}'],
         ['POST', '/service-orders/{id}/close'],
         ['POST', '/service-orders/{id}/cancel'],
     ])('permite rota pública %s %s sem API key', async (httpMethod, resource) => {
         const result = await lambdaHandler({ ...event, httpMethod, resource });
-        expect(result.statusCode).toBe(404);
+        expect(result.statusCode).toBe(400);
+        expect(JSON.parse(result.body).code).toBe('INVALID_REQUEST');
+    });
+
+    it.each([
+        ['GET', '/service-orders'],
+        ['PUT', '/service-orders'],
+        ['GET', '/service-orders/{id}'],
+    ])('valida rota pública %s %s sem exigir API key', async (httpMethod, resource) => {
+        const result = await lambdaHandler({ ...event, httpMethod, resource });
+        expect(result.statusCode).toBe(400);
+        expect(JSON.parse(result.body).code).toBe('INVALID_REQUEST');
     });
 
     it('rejeita a invocação quando falta configuração obrigatória', async () => {

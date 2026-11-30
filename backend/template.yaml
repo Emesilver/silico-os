@@ -150,6 +150,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: service-os-api
+      # Keep below the notification attempt lifetime in notification-store.ts.
+      Timeout: 30
       CodeUri: service-os-api/
       Handler: app.lambdaHandler
       Runtime: nodejs24.x
@@ -203,6 +205,64 @@ Resources:
             RestApiId: !Ref ServiceApi
             Auth:
               ApiKeyRequired: false
+        SaveServiceOrder:
+          Type: Api
+          Properties:
+            Path: /service-orders
+            Method: put
+            RestApiId: !Ref ServiceApi
+            Auth:
+              ApiKeyRequired: false
+        ListServiceOrders:
+          Type: Api
+          Properties:
+            Path: /service-orders
+            Method: get
+            RestApiId: !Ref ServiceApi
+            Auth:
+              ApiKeyRequired: false
+        GetServiceOrder:
+          Type: Api
+          Properties:
+            Path: /service-orders/{id}
+            Method: get
+            RestApiId: !Ref ServiceApi
+            Auth:
+              ApiKeyRequired: false
+        CloseServiceOrder:
+          Type: Api
+          Properties:
+            Path: /service-orders/{id}/close
+            Method: post
+            RestApiId: !Ref ServiceApi
+            Auth:
+              ApiKeyRequired: false
+        CancelServiceOrder:
+          Type: Api
+          Properties:
+            Path: /service-orders/{id}/cancel
+            Method: post
+            RestApiId: !Ref ServiceApi
+            Auth:
+              ApiKeyRequired: false
+        ListNotificationReviews:
+          Type: Api
+          Properties:
+            Path: /admin/notification-reviews
+            Method: get
+            RestApiId: !Ref ServiceApi
+        GetNotificationReview:
+          Type: Api
+          Properties:
+            Path: /admin/notification-reviews/{reviewId}
+            Method: get
+            RestApiId: !Ref ServiceApi
+        ResolveNotificationReview:
+          Type: Api
+          Properties:
+            Path: /admin/notification-reviews/{reviewId}/resolve
+            Method: post
+            RestApiId: !Ref ServiceApi
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
