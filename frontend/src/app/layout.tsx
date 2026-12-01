@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-
+// Bump version
 export const metadata: Metadata = {
   title: "Apontamento de OS",
   description: "Apontamento de ordens de serviço",
