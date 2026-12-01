@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "@jest/globals";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Home from "./page";
+import FlowPage from "./[flow]/page";
 import { Consultation, OrderWorkflow } from "./workflow";
 import * as api from "../lib/api";
 
@@ -52,21 +53,27 @@ beforeEach(() => {
   jest.mocked(api.findOrder).mockResolvedValue(order);
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 describe("página principal", () => {
   it("restaura e salva apenas os códigos e navega com a seleção", async () => {
-    localStorage.setItem("service-os:last-technician", "T1");
+    localStorage.setItem("service-os:last-technician", "t1");
     localStorage.setItem("service-os:last-client", "C1");
     render(<Home />);
     await screen.findByRole("option", { name: "C1 — Cliente" });
     expect(
       (screen.getByLabelText("Código do técnico") as HTMLInputElement).value
     ).toBe("T1");
+    expect(localStorage.getItem("service-os:last-technician")).toBe("T1");
     expect((screen.getByLabelText("Cliente") as HTMLSelectElement).value).toBe(
       "C1"
     );
     fireEvent.change(screen.getByLabelText("Código do técnico"), {
-      target: { value: "T2" },
+      target: { value: "t2" },
     });
+    expect((screen.getByLabelText("Código do técnico") as HTMLInputElement).value).toBe("T2");
     fireEvent.change(screen.getByLabelText("Data da OS"), {
       target: { value: "2026-11-30" },
     });
@@ -94,6 +101,15 @@ describe("página principal", () => {
 });
 
 describe("fluxos de OS", () => {
+  it("normaliza o técnico recebido em links diretos", async () => {
+    const page = await FlowPage({
+      params: Promise.resolve({ flow: "abrir" }),
+      searchParams: Promise.resolve({ technicianCode: "t1", clientCode: "C1", date: selection.date }),
+    });
+    render(page);
+    await waitFor(() => expect(api.findOrder).toHaveBeenCalledWith(selection, expect.any(AbortSignal)));
+  });
+
   it("preenche o horário de abertura ao iniciar uma nova OS", async () => {
     jest.mocked(api.findOrder).mockResolvedValue(null);
     render(<OrderWorkflow flow="abrir" selection={selection} />);
@@ -105,30 +121,123 @@ describe("fluxos de OS", () => {
     ) as HTMLSelectElement;
     expect(hour.value).toMatch(/^\d{2}$/);
     expect(["00", "15", "30", "45"]).toContain(minute.value);
+    expect(screen.queryByText(/Já existe uma OS para este técnico/)).toBeNull();
+  });
+
+  it.each(["rascunho", "fechada"] as const)(
+    "avisa na abertura quando já existe uma OS %s",
+    async (status) => {
+      jest.mocked(api.findOrder).mockResolvedValue({ ...order, status });
+      render(<OrderWorkflow flow="abrir" selection={selection} />);
+      expect(
+        await screen.findByText("Já existe uma OS para este técnico e cliente na data informada.")
+      ).toBeTruthy();
+      const field = screen.getByLabelText("Hora de abertura — hora").closest("fieldset");
+      expect(field?.disabled).toBe(status === "fechada");
+    }
+  );
+
+  it("não mostra o aviso de abertura em outros fluxos", async () => {
+    render(<OrderWorkflow flow="texto" selection={selection} />);
+    await screen.findByLabelText("Descrição do serviço");
+    expect(screen.queryByText(/Já existe uma OS para este técnico/)).toBeNull();
   });
 
   it("salva intervalos incompletos sem sobrescrever outros campos", async () => {
+    jest.useFakeTimers({
+      doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "nextTick", "queueMicrotask", "performance"],
+    });
+    jest.setSystemTime(new Date("2026-11-30T15:11:00Z"));
     jest.mocked(api.saveOrder).mockResolvedValue({
       ...order,
       intervals: [{ start: "12:15", end: null }],
     });
     render(<OrderWorkflow flow="intervalos" selection={selection} />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "+ Adicionar intervalo" })
-    );
-    fireEvent.change(screen.getByLabelText("Início do intervalo 1 — hora"), {
-      target: { value: "12" },
-    });
-    fireEvent.change(screen.getByLabelText("Início do intervalo 1 — minutos"), {
-      target: { value: "15" },
-    });
+    expect(
+      (await screen.findByLabelText("Início do intervalo 1 — hora") as HTMLSelectElement).value
+    ).toBe("12");
+    expect(
+      (screen.getByLabelText("Início do intervalo 1 — minutos") as HTMLSelectElement).value
+    ).toBe("15");
+    expect(
+      (screen.getByLabelText("Fim do intervalo 1 — hora") as HTMLSelectElement).value
+    ).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() =>
       expect(api.saveOrder).toHaveBeenCalledWith(selection, {
         intervals: [{ start: "12:15", end: null }],
       })
     );
-    expect(await screen.findByText("Apontamento salvo.")).toBeTruthy();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/?date=2026-11-30"));
+  });
+
+  it("volta ao início após salvar a abertura, preservando a data", async () => {
+    jest.mocked(api.saveOrder).mockResolvedValue(order);
+    render(<OrderWorkflow flow="abrir" selection={selection} />);
+    await screen.findByLabelText("Hora de abertura — hora");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/?date=2026-11-30"));
+    expect(api.saveOrder).toHaveBeenCalledWith(selection, { openingTime: "08:00" });
+  });
+
+  it("mantém a página e mostra o erro se o salvamento falhar", async () => {
+    jest.mocked(api.saveOrder).mockRejectedValue(new Error("Falha ao salvar"));
+    render(<OrderWorkflow flow="abrir" selection={selection} />);
+    await screen.findByLabelText("Hora de abertura — hora");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Falha ao salvar");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("sugere o fim apenas para intervalo salvo com início, sem alterar horários completos", async () => {
+    jest.useFakeTimers({
+      doNotFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "nextTick", "queueMicrotask", "performance"],
+    });
+    jest.setSystemTime(new Date("2026-11-30T17:26:00Z"));
+    jest.mocked(api.saveOrder).mockResolvedValue(order);
+    jest.mocked(api.findOrder).mockResolvedValue({
+      ...order,
+      intervals: [
+        { start: "10:00", end: "11:00" },
+        { start: "12:00", end: null },
+        { start: null, end: "13:00" },
+      ],
+    });
+    render(<OrderWorkflow flow="intervalos" selection={selection} />);
+    expect((await screen.findByLabelText("Fim do intervalo 2 — hora") as HTMLSelectElement).value).toBe("14");
+    expect((screen.getByLabelText("Fim do intervalo 2 — minutos") as HTMLSelectElement).value).toBe("30");
+    expect((screen.getByLabelText("Fim do intervalo 1 — hora") as HTMLSelectElement).value).toBe("11");
+    expect((screen.getByLabelText("Início do intervalo 3 — hora") as HTMLSelectElement).value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "+ Adicionar intervalo" }));
+    expect((screen.getByLabelText("Início do intervalo 4 — hora") as HTMLSelectElement).value).toBe("14");
+    expect((screen.getByLabelText("Fim do intervalo 4 — hora") as HTMLSelectElement).value).toBe("");
+    const startField = screen.getByLabelText("Início do intervalo 4 — hora").closest("fieldset");
+    if (!startField) throw new Error("Campo de início não encontrado");
+    fireEvent.click(within(startField).getByRole("button", { name: "Limpar" }));
+    expect((screen.getByLabelText("Início do intervalo 4 — hora") as HTMLSelectElement).value).toBe("");
+    fireEvent.click(screen.getAllByRole("button", { name: "Remover" })[3]);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(api.saveOrder).toHaveBeenCalledWith(selection, {
+        intervals: [
+          { start: "10:00", end: "11:00" },
+          { start: "12:00", end: "14:30" },
+          { start: null, end: "13:00" },
+        ],
+      })
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/?date=2026-11-30"));
+  });
+
+  it("não sugere horários em OS fechada", async () => {
+    jest.mocked(api.findOrder).mockResolvedValue({
+      ...order,
+      status: "fechada",
+      intervals: [{ start: "12:00", end: null }],
+    });
+    render(<OrderWorkflow flow="intervalos" selection={selection} />);
+    expect((await screen.findByLabelText("Fim do intervalo 1 — hora") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByLabelText("Fim do intervalo 1 — hora").closest("fieldset")?.disabled).toBe(true);
   });
 
   it("distingue salvar hora de fechar e valida intervalos antes de notificar", async () => {
@@ -262,6 +371,10 @@ it("consulta e pagina resultados, inclusive cancelados, com os mesmos filtros", 
     });
   render(<Consultation selection={selection} />);
   await screen.findByRole("option", { name: "C1 — Cliente" });
+  fireEvent.change(screen.getByLabelText("Código do técnico (opcional)"), {
+    target: { value: "t1" },
+  });
+  expect((screen.getByLabelText("Código do técnico (opcional)") as HTMLInputElement).value).toBe("T1");
   fireEvent.click(screen.getByRole("button", { name: "Consultar" }));
   fireEvent.click(await screen.findByRole("button", { name: "Carregar mais" }));
   await screen.findByText("cancelada");

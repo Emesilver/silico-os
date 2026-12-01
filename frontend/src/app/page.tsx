@@ -40,7 +40,11 @@ export default function Home() {
         : saoPauloNow().date
     );
     try {
-      setTechnician(localStorage.getItem(technicianKey) ?? "");
+      const savedTechnician = localStorage.getItem(technicianKey) ?? "";
+      const uppercaseTechnician = savedTechnician.toUpperCase();
+      setTechnician(uppercaseTechnician);
+      if (savedTechnician !== uppercaseTechnician)
+        localStorage.setItem(technicianKey, uppercaseTechnician);
       setClient(localStorage.getItem(clientKey) ?? "");
     } catch {
       setStorageError(
@@ -97,11 +101,13 @@ export default function Home() {
             <input
               value={technician}
               onChange={(event) => {
-                setTechnician(event.target.value);
-                remember(technicianKey, event.target.value);
+                const value = event.target.value.toUpperCase();
+                setTechnician(value);
+                remember(technicianKey, value);
               }}
               placeholder="Até 5 caracteres"
               autoComplete="off"
+              autoCapitalize="characters"
             />
           </label>
           <ClientSelect

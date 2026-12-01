@@ -40,7 +40,15 @@ npm run dev
 Abra `http://localhost:3000`. Informe o código do técnico, selecione o cliente
 e a data e escolha um dos seis fluxos. A consulta mensal aceita filtros
 opcionais e permite carregar mais resultados. A tela de fechamento tem
-ações separadas para salvar a hora e fechar a OS.
+ações separadas para salvar a hora e fechar a OS. O frontend converte o código
+do técnico para maiúsculas na seleção e na consulta.
+
+Ao salvar a abertura ou os intervalos, o sistema retorna à página inicial e
+mantém a data selecionada. Novos intervalos sugerem a hora atual arredondada;
+intervalos com início salvo e sem fim sugerem a hora atual para o fim. Os
+horários sugeridos podem ser alterados ou limpos antes de salvar.
+Ao abrir uma OS, o sistema avisa se já houver uma OS em rascunho ou fechada
+para o técnico, cliente e data selecionados.
 
 Apenas os últimos códigos de técnico e cliente são salvos em `localStorage`;
 nenhum texto ou intervalo da OS é armazenado nele. O frontend usa somente

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ApiError,
@@ -70,6 +71,7 @@ export function OrderWorkflow({
   flow: OrderFlow;
   selection: Combination;
 }) {
+  const router = useRouter();
   const [date, setDate] = useState(selection.date);
   const [order, setOrder] = useState<ServiceOrder | null>(null);
   const [opening, setOpening] = useState<TimeParts>(timeParts());
@@ -100,11 +102,24 @@ export function OrderWorkflow({
       )
     );
     setClosing(timeParts(value?.closingTime));
+    const editableIntervals =
+      flow === "intervalos" &&
+      (!value ||
+        (value.status === "rascunho" &&
+          value.notificationState !== "in_progress" &&
+          value.notificationState !== "manual_review_required"));
+    const savedIntervals = value?.intervals ?? [];
     setIntervals(
-      value?.intervals.map((interval) => ({
-        start: timeParts(interval.start),
-        end: timeParts(interval.end),
-      })) ?? []
+      editableIntervals && savedIntervals.length === 0
+        ? [{ start: timeParts(saoPauloNow().time), end: timeParts() }]
+        : savedIntervals.map((interval) => ({
+            start: timeParts(interval.start),
+            end: timeParts(
+              editableIntervals && interval.start && !interval.end
+                ? saoPauloNow().time
+                : interval.end
+            ),
+          }))
     );
     setText(value?.text ?? "");
     setReason("");
@@ -169,6 +184,10 @@ export function OrderWorkflow({
     setSuccess("");
     try {
       const saved = await saveOrder(combination, changes);
+      if (flow === "abrir" || flow === "intervalos") {
+        router.push(`/?${new URLSearchParams({ date })}`);
+        return;
+      }
       applyOrder(saved, false);
       setSuccess("Apontamento salvo.");
     } catch (cause) {
@@ -335,6 +354,13 @@ export function OrderWorkflow({
         <Feedback message={error} />
         <Feedback message={success} type="success" />
         <Feedback message={notificationWarning} type="warning" />
+        {flow === "abrir" &&
+          (order?.status === "rascunho" || order?.status === "fechada") && (
+            <Feedback
+              message="Já existe uma OS para este técnico e cliente na data informada."
+              type="warning"
+            />
+          )}
         {valid && !loading && loadFailed && (
           <button
             className="secondary"
@@ -426,7 +452,7 @@ export function OrderWorkflow({
                   onClick={() =>
                     setIntervals([
                       ...intervals,
-                      { start: timeParts(), end: timeParts() },
+                      { start: timeParts(saoPauloNow().time), end: timeParts() },
                     ])
                   }
                 >
@@ -545,7 +571,7 @@ export function Consultation({ selection }: { selection: Combination }) {
       ? selection.date.slice(0, 7)
       : ""
   );
-  const [technician, setTechnician] = useState(selection.technicianCode);
+  const [technician, setTechnician] = useState(selection.technicianCode.toUpperCase());
   const [client, setClient] = useState(selection.clientCode);
   const [items, setItems] = useState<ServiceOrder[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -628,9 +654,10 @@ export function Consultation({ selection }: { selection: Combination }) {
             <input
               value={technician}
               onChange={(event) => {
-                setTechnician(event.target.value);
+                setTechnician(event.target.value.toUpperCase());
                 invalidate();
               }}
+              autoCapitalize="characters"
             />
           </label>
           <ClientSelect

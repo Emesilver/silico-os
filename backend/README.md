@@ -100,13 +100,14 @@ configura a origem do preflight; mantenha-o coerente com a variável no
 HTTPS exata em `CorsAllowedOrigin`, usada tanto pelo API Gateway quanto pela
 Lambda. CORS não substitui autenticação ou autorização.
 
-Inicie a API com o perfil local. As credenciais abaixo são fictícias e usadas
-somente para a execução local:
+Inicie a API com o perfil local:
 
 ```bash
-AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-1 \
-  sam local start-api --config-env local
+./start.local.sh
 ```
+
+O script usa credenciais fictícias e a região `us-east-1`, sem alterar as
+variáveis do terminal. Execute `sam build` novamente após alterações no backend.
 
 Em outro terminal, verifique a API de exemplo:
 

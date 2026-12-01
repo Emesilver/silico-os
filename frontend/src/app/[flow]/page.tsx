@@ -23,7 +23,9 @@ export default async function FlowPage({
   const query = await searchParams;
   const selection = {
     technicianCode:
-      typeof query.technicianCode === "string" ? query.technicianCode : "",
+      typeof query.technicianCode === "string"
+        ? query.technicianCode.toUpperCase()
+        : "",
     clientCode: typeof query.clientCode === "string" ? query.clientCode : "",
     date: typeof query.date === "string" ? query.date : "",
   };
