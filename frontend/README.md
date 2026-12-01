@@ -29,34 +29,27 @@ npm run build
 O Jest está configurado para testes de componentes React com jsdom e
 `@testing-library/react`.
 
-## Getting Started
+## Uso
 
-First, run the development server:
+Inicie o frontend com a API disponível:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra `http://localhost:3000`. Informe o código do técnico, selecione o cliente
+e a data e escolha um dos seis fluxos. A consulta mensal aceita filtros
+opcionais e permite carregar mais resultados. A tela de fechamento tem
+ações separadas para salvar a hora e fechar a OS.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Apenas os últimos códigos de técnico e cliente são salvos em `localStorage`;
+nenhum texto ou intervalo da OS é armazenado nele. O frontend usa somente
+operações públicas e não recebe a API key administrativa.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Fechar ou cancelar envia uma notificação real, inclusive no ambiente local.
+Confirme os destinatários antes de testar. Se o resultado for desconhecido,
+consulte o estado e confirme o risco de duplicidade antes de repetir. Uma OS
+em revisão manual permanece bloqueada até a resolução administrativa.
 
 ## Implantação
 

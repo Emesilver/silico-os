@@ -80,15 +80,15 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 
 **Depende de:** milestones 4 e 5.
 
-- [ ] **6.1** Criar página principal com código do técnico digitado, lista de clientes, data inicial de São Paulo e acesso aos seis fluxos.
-- [ ] **6.2** Salvar somente os últimos códigos de técnico e cliente no navegador e restaurá-los na abertura.
-- [ ] **6.3** Criar tela de abertura com data selecionada e horário atual arredondado para nova OS.
-- [ ] **6.4** Criar telas de intervalos e texto, permitindo salvar e editar apontamentos de OS aberta.
-- [ ] **6.5** Criar tela de fechamento com ações separadas de **Salvar** e **Fechar OS**.
-- [ ] **6.6** Criar tela de cancelamento com data e motivo, incluindo OS fechada.
-- [ ] **6.7** Criar consulta paginada por mês/ano obrigatório, com filtros opcionais de técnico e cliente, mostrando OSs e status.
-- [ ] **6.8** Usar seletores separados de hora e minutos; apresentar validações, erros de envio e opção de nova tentativa.
-- [ ] **6.9** Testar os fluxos críticos e a persistência local; validar a usabilidade em navegador de celular.
+- [x] **6.1** Criar página principal com código do técnico digitado, lista de clientes, data inicial de São Paulo e acesso aos seis fluxos.
+- [x] **6.2** Salvar somente os últimos códigos de técnico e cliente no navegador e restaurá-los na abertura.
+- [x] **6.3** Criar tela de abertura com data selecionada e horário atual arredondado para nova OS.
+- [x] **6.4** Criar telas de intervalos e texto, permitindo salvar e editar apontamentos de OS aberta.
+- [x] **6.5** Criar tela de fechamento com ações separadas de **Salvar** e **Fechar OS**.
+- [x] **6.6** Criar tela de cancelamento com data e motivo, incluindo OS fechada.
+- [x] **6.7** Criar consulta paginada por mês/ano obrigatório, com filtros opcionais de técnico e cliente, mostrando OSs e status.
+- [x] **6.8** Usar seletores separados de hora e minutos; apresentar validações, erros de envio e opção de nova tentativa.
+- [ ] **6.9** Testar os fluxos críticos e a persistência local; validar a usabilidade em navegador de celular. Os testes automatizados e a verificação em viewport móvel com API simulada foram executados; falta validar em dispositivo real.
 
 **Conclusão:** os seis fluxos funcionam de ponta a ponta em interface responsiva.
 
