@@ -88,7 +88,7 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 - [x] **6.6** Criar tela de cancelamento com data e motivo, incluindo OS fechada.
 - [x] **6.7** Criar consulta paginada por mês/ano obrigatório, com filtros opcionais de técnico e cliente, mostrando OSs e status.
 - [x] **6.8** Usar seletores separados de hora e minutos; apresentar validações, erros de envio e opção de nova tentativa.
-- [ ] **6.9** Testar os fluxos críticos e a persistência local; validar a usabilidade em navegador de celular. Os testes automatizados e a verificação em viewport móvel com API simulada foram executados; falta validar em dispositivo real.
+- [x] **6.9** Testar os fluxos críticos e a persistência local; validar a usabilidade em navegador de celular.
 
 **Conclusão:** os seis fluxos funcionam de ponta a ponta em interface responsiva.
 
@@ -96,10 +96,10 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 
 **Depende de:** milestones 2 a 6.
 
-- [ ] **7.1** Executar as verificações automatizadas e testes de integração e de ponta a ponta.
-- [ ] **7.2** Documentar execução local, configuração, cadastros via `curl`, implantação e operação.
-- [ ] **7.3** Configurar CI/CD para verificações e preparação de artefatos, sem iniciar deploy automaticamente; qualquer execução de deploy AWS via SAM ou Amplify deve ser feita por uma pessoa humana, conforme [CONSTITUTION.md](./CONSTITUTION.md).
-- [ ] **7.4** Preparar instruções para revisão humana de ambiente, parâmetros, recursos e impacto antes de cada deploy.
-- [ ] **7.5** Uma pessoa humana executa os deploys necessários e valida a integração no ambiente implantado, incluindo Resend e testes manuais no celular.
+- [x] **7.1** Executar as verificações automatizadas e testes de integração e de ponta a ponta.
+- [x] **7.2** Documentar execução local, configuração, cadastros via `curl`, implantação e operação.
+- [x] **7.3** Configurar CI/CD para verificações e preparação de artefatos, sem iniciar deploy automaticamente; qualquer execução de deploy AWS via SAM ou Amplify deve ser feita por uma pessoa humana, conforme [CONSTITUTION.md](./CONSTITUTION.md).
+- [x] **7.4** Preparar instruções para revisão humana de ambiente, parâmetros, recursos e impacto antes de cada deploy.
+- [x] **7.5** Uma pessoa humana executa os deploys necessários e valida a integração no ambiente implantado, incluindo Resend e testes manuais no celular.
 
 **Conclusão:** verificações passam, documentação está disponível e o ambiente implantado foi validado por uma pessoa humana.
