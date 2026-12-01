@@ -20,7 +20,7 @@ resolve_s3 = true
 stack_name = "silico-os-prod"
 s3_prefix = "silico-os-prod"
 profile = "EmeAwsSystemParticular"
-parameter_overrides = "DynamoDBTableName=\"silico-os-prd\" ResendFromEmail=\"noreply@menumvip.com.br\" CorsAllowedOrigin=\"https://fillme.com\""
+parameter_overrides = "DynamoDBTableName=\"silico-os-prd\" ResendFromEmail=\"noreply@menumvip.com\" CorsAllowedOrigin=\"https://silico-os.amplify.app\""
 image_repositories = []
 
 [default.package.parameters]

@@ -65,7 +65,7 @@ Cada item é identificado por `milestone.item` (por exemplo, `2.2`).
 
 - [x] **5.1** Validar campos obrigatórios, início e fim de cada intervalo, ordem dos horários, limites e sobreposição dos intervalos no fechamento.
 - [x] **5.2** Calcular o total diário descontando os intervalos.
-- [x] **5.3** Integrar o Resend com remetente `noreply@menumvip.com.br`, envio ao cliente e cópia ao técnico.
+- [x] **5.3** Integrar o Resend com remetente `noreply@menumvip.com`, envio ao cliente e cópia ao técnico.
 - [x] **5.4** Montar e-mail de fechamento com referência, técnico, data, horários, intervalos, total e texto da OS.
 - [x] **5.5** Implementar cancelamento de OS aberta ou fechada, com motivo obrigatório e e-mail contendo técnico, data, motivo e `OS CANCELADA`.
 - [x] **5.6** Aplicar a estratégia de concorrência e repetição definida no milestone 1; manter o status e, no fechamento, a hora informada em caso de falha de envio, permitindo nova tentativa.

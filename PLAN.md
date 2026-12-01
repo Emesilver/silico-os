@@ -45,7 +45,7 @@ Decisões confirmadas:
 - consultas serão paginadas, com mês/ano obrigatório e filtros de técnico e cliente opcionais;
 - haverá pipeline de CI/CD.
 
-O remetente do Resend será `noreply@menumvip.com.br`.
+O remetente do Resend será `noreply@menumvip.com`.
 
 No runtime, o fluxo obrigatório será `Frontend -> API Gateway -> Lambda -> DynamoDB`. O API Gateway não terá acesso direto ao DynamoDB.
 O template associa a API à Lambda por integração proxy e concede à função acesso restrito à tabela e à consulta de seus índices; operações transacionais usam as permissões das ações individuais. As operações de negócio e seus acessos ao banco serão implementados nas próximas milestones.
@@ -54,15 +54,15 @@ O template associa a API à Lambda por integração proxy e concede à função 
 
 Haverá dois ambientes: **local** e **produção**. Não haverá ambiente AWS de desenvolvimento ou homologação nesta versão. A região de produção será `us-east-1`, usando a conta AWS escolhida pelo responsável pelo projeto.
 
-| Configuração | Local | Produção |
-| --- | --- | --- |
-| Frontend | Next.js local, normalmente em `http://localhost:3000` | AWS Amplify, em URL definida na implantação |
-| API | SAM CLI local, normalmente em `http://localhost:3001` | API Gateway, com URL gerada pela AWS |
-| DynamoDB | DynamoDB Local, com tabela própria e endpoint local | Uma tabela DynamoDB Single Table Design, separada dos dados locais |
-| Resend | Serviço real, mesma chave e remetente da produção | Serviço real, mesma chave e remetente do ambiente local |
-| Remetente | `noreply@menumvip.com.br` | `noreply@menumvip.com.br` |
-| Destinatários | Sem restrição de destinatários | Cliente, com cópia ao técnico |
-| API key administrativa | Chave própria para uso local | Chave administrativa de produção, configurada no API Gateway |
+| Configuração           | Local                                                 | Produção                                                           |
+| ---------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
+| Frontend               | Next.js local, normalmente em `http://localhost:3000` | AWS Amplify, em URL definida na implantação                        |
+| API                    | SAM CLI local, normalmente em `http://localhost:3001` | API Gateway, com URL gerada pela AWS                               |
+| DynamoDB               | DynamoDB Local, com tabela própria e endpoint local   | Uma tabela DynamoDB Single Table Design, separada dos dados locais |
+| Resend                 | Serviço real, mesma chave e remetente da produção     | Serviço real, mesma chave e remetente do ambiente local            |
+| Remetente              | `noreply@menumvip.com`                                | `noreply@menumvip.com`                                             |
+| Destinatários          | Sem restrição de destinatários                        | Cliente, com cópia ao técnico                                      |
+| API key administrativa | Chave própria para uso local                          | Chave administrativa de produção, configurada no API Gateway       |
 
 O ambiente local enviará e-mails reais, inclusive para destinatários que não sejam de teste. Não haverá redirecionamento automático nem lista de bloqueio; é responsabilidade de quem opera os testes conferir o cliente e o técnico antes de enviar. A mesma chave do Resend nos dois ambientes aumenta o impacto caso ela seja exposta.
 
@@ -70,16 +70,16 @@ O ambiente local enviará e-mails reais, inclusive para destinatários que não 
 
 Os nomes abaixo são o contrato de configuração a ser implementado; valores de produção, URLs e credenciais não devem ser incluídos no repositório.
 
-| Variável | Usada por | Local | Produção |
-| --- | --- | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | Frontend | URL da API SAM local | URL do API Gateway |
-| `APP_ENV` | API | `local` | `production` |
-| `DYNAMODB_TABLE_NAME` | API | Nome da tabela local | Nome da tabela de produção, obtido da implantação SAM |
-| `DYNAMODB_ENDPOINT` | API | Endpoint do DynamoDB Local acessível pelas Lambdas locais | Ausente; usar o endpoint AWS padrão |
-| `RESEND_API_KEY` | API | Chave do Resend fornecida localmente | A mesma chave, fornecida como variável de ambiente da Lambda na implantação |
-| `RESEND_FROM_EMAIL` | API | `noreply@menumvip.com.br` | `noreply@menumvip.com.br` |
-| `CORS_ALLOWED_ORIGIN` | API Gateway/API | Origem do frontend local | Origem HTTPS exata do frontend implantado no Amplify |
-| `LOCAL_ADMIN_API_KEY` | Execução local da API e ferramentas administrativas | Chave local para reproduzir a proteção dos endpoints administrativos | Não utilizada |
+| Variável                   | Usada por                                           | Local                                                                | Produção                                                                    |
+| -------------------------- | --------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_BASE_URL` | Frontend                                            | URL da API SAM local                                                 | URL do API Gateway                                                          |
+| `APP_ENV`                  | API                                                 | `local`                                                              | `production`                                                                |
+| `DYNAMODB_TABLE_NAME`      | API                                                 | Nome da tabela local                                                 | Nome da tabela de produção, obtido da implantação SAM                       |
+| `DYNAMODB_ENDPOINT`        | API                                                 | Endpoint do DynamoDB Local acessível pelas Lambdas locais            | Ausente; usar o endpoint AWS padrão                                         |
+| `RESEND_API_KEY`           | API                                                 | Chave do Resend fornecida localmente                                 | A mesma chave, fornecida como variável de ambiente da Lambda na implantação |
+| `RESEND_FROM_EMAIL`        | API                                                 | `noreply@menumvip.com`                                               | `noreply@menumvip.com`                                                      |
+| `CORS_ALLOWED_ORIGIN`      | API Gateway/API                                     | Origem do frontend local                                             | Origem HTTPS exata do frontend implantado no Amplify                        |
+| `LOCAL_ADMIN_API_KEY`      | Execução local da API e ferramentas administrativas | Chave local para reproduzir a proteção dos endpoints administrativos | Não utilizada                                                               |
 
 - No SAM local, o endpoint do DynamoDB deve ser acessível de dentro do contêiner Lambda; por exemplo, `http://host.docker.internal:8000` quando o DynamoDB Local estiver no host. Usar credenciais fictícias para esse endpoint local, sem apontar para recursos AWS reais.
 - O frontend valida `NEXT_PUBLIC_API_BASE_URL` na inicialização; a API valida as variáveis obrigatórias a cada invocação. A URL pública é incorporada ao build do Next.js, que deve ser refeito ao alterá-la.

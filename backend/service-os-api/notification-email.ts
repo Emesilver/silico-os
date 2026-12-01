@@ -3,6 +3,23 @@ import { Attempt } from './notification-store';
 
 export type SendResult = { state: 'accepted'; messageId: string | null } | { state: 'failed' } | { state: 'unknown' };
 
+function escapeHtml(value: string): string {
+    return value.replace(/[&<>"']/g, (character) => {
+        switch (character) {
+            case '&':
+                return '&amp;';
+            case '<':
+                return '&lt;';
+            case '>':
+                return '&gt;';
+            case '"':
+                return '&quot;';
+            default:
+                return '&#39;';
+        }
+    });
+}
+
 export async function sendNotification(
     config: AppConfig,
     attempt: Attempt,
@@ -19,13 +36,16 @@ export async function sendNotification(
         attempt.operation === 'close'
             ? [
                   `OS ${order.referenceCode}`,
+                  '',
                   `Técnico: ${technician.name}`,
                   `Data: ${order.date}`,
+                  '',
                   `Abertura: ${order.openingTime}`,
                   ...order.intervals.map((interval) => `Intervalo: ${interval.start} - ${interval.end}`),
                   `Fechamento: ${order.closingTime}`,
                   `Total: ${total}`,
-                  `Texto da OS: ${order.text}`,
+                  '',
+                  `Texto da OS:\n${order.text}`,
               ].join('\n')
             : [
                   'OS CANCELADA',
@@ -33,6 +53,36 @@ export async function sendNotification(
                   `Data: ${order.date}`,
                   `Motivo: ${attempt.cancellationReason}`,
               ].join('\n');
+    const html =
+        attempt.operation === 'close'
+            ? [
+                  '<!DOCTYPE html><html lang="pt-BR"><body style="margin:0;padding:24px;background:#f3f4f6;font-family:Arial,sans-serif;color:#1f2937;">',
+                  '<table role="presentation" style="width:100%;max-width:600px;margin:0 auto;border-collapse:collapse;background:#ffffff;">',
+                  '<tr><td style="padding:24px;">',
+                  '<p style="margin:0 0 8px;color:#4b5563;font-size:14px;">Ordem de serviço</p>',
+                  `<h1 style="margin:0 0 24px;font-size:24px;">OS ${escapeHtml(order.referenceCode)}</h1>`,
+                  '<table role="presentation" style="width:100%;border-collapse:collapse;font-size:15px;line-height:1.5;">',
+                  ...[
+                      ['Técnico', technician.name],
+                      ['Data', order.date],
+                      ['Abertura', order.openingTime ?? ''],
+                      ...order.intervals.map((interval) => ['Intervalo', `${interval.start} - ${interval.end}`]),
+                      ['Fechamento', order.closingTime ?? ''],
+                      ['Total', total],
+                  ].map(
+                      ([label, value]) =>
+                          `<tr><td style="padding:6px 12px 6px 0;color:#4b5563;vertical-align:top;">${escapeHtml(
+                              label,
+                          )}</td><td style="padding:6px 0;vertical-align:top;">${escapeHtml(value)}</td></tr>`,
+                  ),
+                  '</table>',
+                  '<h2 style="margin:24px 0 8px;font-size:16px;">Texto da OS</h2>',
+                  `<div style="font-size:15px;line-height:1.5;white-space:pre-wrap;">${escapeHtml(
+                      order.text ?? '',
+                  ).replace(/\r\n|\r|\n/g, '<br>')}</div>`,
+                  '</td></tr></table></body></html>',
+              ].join('')
+            : undefined;
     let response: Response;
     try {
         response = await fetch('https://api.resend.com/emails', {
@@ -44,6 +94,7 @@ export async function sendNotification(
                 cc: [technician.email],
                 subject: attempt.operation === 'close' ? `OS ${order.referenceCode}` : 'OS CANCELADA',
                 text,
+                ...(html ? { html } : {}),
             }),
             signal: AbortSignal.timeout(10_000),
         });

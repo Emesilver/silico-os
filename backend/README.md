@@ -150,8 +150,9 @@ envia e-mail.
 `POST /service-orders/{id}/close` recebe `{"closingTime":"17:00"}` e valida a
 OS antes de enviar o e-mail. `POST /service-orders/{id}/cancel` recebe
 `{"reason":"motivo"}`. Ambos enviam pelo Resend ao cliente com cópia para o
-técnico; o cancelamento libera a reserva apenas após o aceite e a atualização
-transacional. **A execução local também envia e-mails reais**: confirme os
+técnico. O fechamento envia conteúdo formatado em HTML e uma versão em texto
+para leitores que não exibem HTML. O cancelamento libera a reserva apenas após
+o aceite e a atualização transacional. **A execução local também envia e-mails reais**: confirme os
 destinatários antes de testar. Os testes automatizados simulam o Resend.
 
 Se o envio falhar, a OS mantém o status; no fechamento, a hora informada
