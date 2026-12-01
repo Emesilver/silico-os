@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
-import { ApiError, findOrder, listClients, saveOrder } from "./api";
+import { ApiError, findOrder, getTechnicianSummary, listClients, listTechnicians, saveOrder } from "./api";
 
 const originalFetch = global.fetch;
 const originalBase = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -71,4 +71,29 @@ it("informa falhas de conexão e respostas inválidas", async () => {
   await expect(listClients()).rejects.toMatchObject({
     code: "INVALID_RESPONSE",
   });
+});
+
+it("consulta e valida o resumo público do técnico", async () => {
+  fetchMock.mockResolvedValueOnce(response(200, { code: "T#1", name: "Nome" }));
+  expect(await getTechnicianSummary("T#1")).toEqual({ code: "T#1", name: "Nome" });
+  expect(fetchMock.mock.calls[0][0]).toBe(
+    "https://api.example.com/Prod/technicians/T%231/summary"
+  );
+  fetchMock.mockResolvedValueOnce(response(200, { code: "T2", name: "Outro" }));
+  await expect(getTechnicianSummary("T1")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  fetchMock.mockResolvedValueOnce(response(200, { code: "T1", name: " " }));
+  await expect(getTechnicianSummary("T1")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  fetchMock.mockResolvedValueOnce(response(404, { code: "NOT_FOUND", message: "Não encontrado." }));
+  await expect(getTechnicianSummary("T1")).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+});
+
+it("lista técnicos e rejeita dados inválidos", async () => {
+  fetchMock.mockResolvedValueOnce(response(200, {
+    items: [{ code: "T1", name: "Nome" }],
+    nextCursor: "abc",
+  }));
+  expect(await listTechnicians()).toEqual({ items: [{ code: "T1", name: "Nome" }], nextCursor: "abc" });
+  fetchMock.mockResolvedValueOnce(response(200, { items: [{ code: "T1", name: "" }], nextCursor: null }));
+  await expect(listTechnicians("abc")).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  expect(fetchMock.mock.calls[1][0]).toBe("https://api.example.com/Prod/technicians?cursor=abc");
 });

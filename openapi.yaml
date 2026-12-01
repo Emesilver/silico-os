@@ -18,6 +18,28 @@ tags:
   - name: Revisão administrativa
 paths:
   /technicians:
+    get:
+      tags: [Tecnicos]
+      operationId: listTechnicians
+      summary: Listar técnicos para seleção
+      description: |
+        Retorna apenas código e nome, em ordem crescente de código. A consulta
+        usa índice de consistência eventual; as páginas não constituem um
+        retrato imutável dos cadastros.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de técnicos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicianPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
     post:
       tags: [Tecnicos]
       operationId: createTechnician
@@ -705,6 +727,19 @@ components:
           $ref: '#/components/schemas/Code'
         name:
           type: string
+    TechnicianPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TechnicianSummary'
+        nextCursor:
+          type: string
+          nullable: true
+          description: Cursor para a próxima página, ou null na última página.
     ClientSummary:
       type: object
       additionalProperties: false

@@ -65,7 +65,7 @@ Exemplo: 10 horas, valor da hora de R$ 100,00 e imposto de 10% resultam em subto
 
 - Cliente.
 - Mês e ano.
-- Técnico cadastrado.
+- Técnico selecionado em uma lista de técnicos cadastrados.
 - Botão **Gerar extrato**.
 
 ### Resultado

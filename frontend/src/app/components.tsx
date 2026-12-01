@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ApiError, Client, listClients } from "../lib/api";
+import { ApiError, listClients, listTechnicians, Page } from "../lib/api";
+export { validDate } from "../lib/local-time";
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Ocorreu um erro inesperado.";
@@ -11,55 +12,67 @@ export function validCode(value: string): boolean {
   return value.trim().length > 0 && Array.from(value).length <= 5;
 }
 
-export function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000"))
-    return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
-  );
-}
-
-export function useClients() {
-  const [clients, setClients] = useState<Client[]>([]);
+function useRegistrationList<T>(
+  list: (cursor?: string, signal?: AbortSignal) => Promise<Page<T>>,
+  label: string,
+  enabled: boolean
+) {
+  const [items, setItems] = useState<T[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     async function load() {
       setLoading(true);
       setError("");
       try {
-        const all: Client[] = [];
+        const all: T[] = [];
         const seen = new Set<string>();
         let cursor: string | undefined;
         do {
-          const result = await listClients(cursor, controller.signal);
+          const result = await list(cursor, controller.signal);
           all.push(...result.items);
-          cursor = result.nextCursor ?? undefined;
-          if (cursor && seen.has(cursor))
+          if (result.nextCursor !== null && (!result.nextCursor || seen.has(result.nextCursor)))
             throw new ApiError(
               "INVALID_RESPONSE",
-              "Paginação de clientes inválida."
+              `Paginação de ${label} inválida.`
             );
+          cursor = result.nextCursor ?? undefined;
           if (cursor) seen.add(cursor);
         } while (cursor);
-        if (!controller.signal.aborted) setClients(all);
+        if (!controller.signal.aborted) setItems(all);
       } catch (error) {
-        if (!controller.signal.aborted) setError(errorMessage(error));
+        if (!controller.signal.aborted) {
+          setItems([]);
+          setError(errorMessage(error));
+        }
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
     }
     void load();
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, enabled, label, list]);
   return {
-    clients,
-    loading,
+    items,
+    loading: enabled && loading,
     error,
     retry: () => setAttempt((value) => value + 1),
+  };
+}
+
+export function useClients() {
+  const { items, ...state } = useRegistrationList(listClients, "clientes", true);
+  return { clients: items, ...state };
+}
+
+export function useTechnicians(enabled: boolean) {
+  const { items, ...state } = useRegistrationList(listTechnicians, "técnicos", enabled);
+  return {
+    technicians: [...items].sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.code.localeCompare(b.code)),
+    ...state,
   };
 }
 
@@ -71,7 +84,7 @@ export function ClientSelect({
 }: {
   value: string;
   onChange: (value: string) => void;
-  clients: Client[];
+  clients: { code: string; name: string }[];
   label?: string;
 }) {
   return (

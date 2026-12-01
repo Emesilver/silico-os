@@ -15,6 +15,16 @@ test -e .env.local || cp .env.example .env.local
 
 Uma URL ausente ou inválida interrompe a inicialização do Next.js.
 
+Para o cálculo do extrato para recebimento, configure
+`NEXT_PUBLIC_EXTRATO_IMPOSTO_PERCENTUAL` com um percentual decimal não negativo
+(por exemplo, `10` para 10% ou `12.5` para 12,5%). Não há valor padrão: se
+estiver ausente ou inválido, o cálculo de recebimento falha com mensagem
+explícita, sem impedir o pagamento ou outros fluxos. Configure no `.env.local`
+e no Amplify; o valor é público, incorporado ao build e exige novo build após
+alteração. A consulta mensal usa índices de consistência eventual e páginas
+que não representam um retrato imutável: alterações recentes ou concorrentes
+podem não aparecer imediatamente.
+
 ## Verificações locais
 
 Com Node.js 24 e as dependências instaladas (`npm ci`), execute:
@@ -42,6 +52,11 @@ e a data e escolha um dos seis fluxos. A consulta mensal aceita filtros
 opcionais e permite carregar mais resultados. A tela de fechamento tem
 ações separadas para salvar a hora e fechar a OS. O frontend converte o código
 do técnico para maiúsculas na seleção e na consulta.
+
+Acesse `/extrato` diretamente para gerar o extrato mensal para recebimento ou
+pagamento. A geração é bloqueada se houver OSs em rascunho nos filtros
+informados. No pagamento, selecione um técnico cadastrado; no recebimento, é
+possível copiar as referências das OSs listadas.
 
 Ao salvar a abertura ou os intervalos, o sistema retorna à página inicial e
 mantém a data selecionada. Novos intervalos sugerem a hora atual arredondada;

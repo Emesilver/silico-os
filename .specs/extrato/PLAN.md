@@ -5,7 +5,7 @@ Este plano implementa as regras de [SPEC.md](./SPEC.md) na aplicação existente
 ## 1. Escopo e decisões
 
 - Criar a página `/extrato`, acessível diretamente, sem alterar a navegação da página principal nem adicionar autenticação.
-- Reutilizar a consulta mensal de OSs e a seleção de clientes existentes. O técnico do extrato para pagamento será informado por código, como no restante da aplicação, e validado contra o cadastro.
+- Reutilizar a consulta mensal de OSs e a seleção de clientes existentes. O técnico do extrato para pagamento será selecionado em uma lista de técnicos cadastrados e validado contra o cadastro.
 - Usar a consulta atual, que lê índices secundários do DynamoDB com **consistência eventual**, conforme decisão do solicitante. Uma OS recém-criada ou alterada pode demorar a aparecer atualizada; a paginação também não constitui um retrato imutável. A verificação, a contagem e o extrato refletem os dados retornados pela consulta, sem garantia de estado instantâneo durante alterações concorrentes.
 - Não criar registros financeiros nem modificar OSs. A execução de deploy para AWS continua sendo responsabilidade de uma pessoa humana, conforme [CONSTITUTION.md](../../CONSTITUTION.md).
 
@@ -16,6 +16,7 @@ Este plano implementa as regras de [SPEC.md](./SPEC.md) na aplicação existente
 3. Após carregar todas as páginas, contar OSs com status `rascunho`, inclusive as sem horário de abertura. Se a contagem for positiva, exibir a mensagem exata definida no SPEC e não gerar o extrato; caso contrário, usar somente as OSs `fechada`.
 4. As OSs retornadas já possuem código do técnico, referência, data, horários e intervalos. Para obter nomes e validar o código informado no pagamento, adicionar `GET /technicians/{code}/summary`, público, que retorna somente `{ code, name }`, sem e-mail ou prefixo. Manter a consulta administrativa existente protegida e inalterada.
 5. Na API, adicionar validação do código, respostas de erro no formato existente, evento SAM público e exceção correspondente na segurança local. Documentar o novo endpoint no contrato OpenAPI. Para recebimento, consultar uma vez cada código de técnico distinto entre as OSs fechadas; se algum cadastro não existir ou a consulta falhar, informar o erro e não apresentar resultado incompleto.
+6. Listar os técnicos para seleção por `GET /technicians`, retornando apenas código e nome. Consultar o índice `GSIProfiles`, com `SK` como partição e `PK` como ordenação, usando `SK = PROFILE` e o prefixo `TECH#`. O índice é preenchido a partir dos dados existentes, tem consistência eventual e indexa todos os itens da tabela, com custos adicionais de escrita e armazenamento.
 
 ## 3. Cálculo e configuração
 
@@ -28,7 +29,7 @@ Este plano implementa as regras de [SPEC.md](./SPEC.md) na aplicação existente
 ## 4. Interface e fluxo
 
 1. Criar uma rota estática `frontend/src/app/extrato/page.tsx`, que terá prioridade sobre a rota dinâmica existente, com opções de recebimento e pagamento.
-2. Reutilizar os componentes e carregamento paginado de clientes. Solicitar mês/ano e cliente em ambos os modos, valor da hora no recebimento e código do técnico no pagamento.
+2. Reutilizar os componentes e carregamento paginado de clientes. Solicitar mês/ano e cliente em ambos os modos, valor da hora no recebimento e seleção do técnico no pagamento.
 3. Validar entradas antes da consulta e indicar carregamento. Ao mudar os filtros, trocar de modo ou iniciar nova geração, limpar o resultado anterior; impedir que respostas antigas sobrescrevam a seleção atual.
 4. Se houver rascunhos correspondentes, destacar a mensagem do SPEC com a contagem completa e não exibir lista, totais, valores ou referências de gerações anteriores. Se não houver rascunhos nem OSs fechadas, indicar ausência de resultados e apresentar zero horas.
 5. Mostrar as OSs fechadas em ordem crescente de data, com os campos de cada modalidade. Mostrar total de horas em ambas; no recebimento, incluir nome do técnico, valores, imposto e lista de referências.

@@ -22,6 +22,7 @@ export type ServiceOrder = {
   updatedAt: string;
 };
 export type Client = { code: string; name: string };
+export type TechnicianSummary = { code: string; name: string };
 export type Page<T> = { items: T[]; nextCursor: string | null };
 export type Combination = {
   technicianCode: string;
@@ -105,7 +106,8 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
   let body: unknown;
   try {
     body = await response.json();
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
     throw new ApiError(
       "INVALID_RESPONSE",
       "Não foi possível interpretar a resposta da API.",
@@ -148,6 +150,39 @@ export async function listClients(
       typeof value.code === "string" &&
       typeof value.name === "string"
   );
+}
+export async function listTechnicians(
+  cursor?: string,
+  signal?: AbortSignal
+): Promise<Page<TechnicianSummary>> {
+  const params = cursor ? `?${query({ cursor })}` : "";
+  return page(
+    await request(`/technicians${params}`, { signal }),
+    (value): value is TechnicianSummary =>
+      object(value) &&
+      typeof value.code === "string" &&
+      value.code.trim().length > 0 &&
+      Array.from(value.code).length <= 5 &&
+      typeof value.name === "string" &&
+      value.name.trim().length > 0
+  );
+}
+export async function getTechnicianSummary(
+  code: string,
+  signal?: AbortSignal
+): Promise<TechnicianSummary> {
+  const value = await request(
+    `/technicians/${encodeURIComponent(code)}/summary`,
+    { signal }
+  );
+  if (
+    !object(value) ||
+    value.code !== code ||
+    typeof value.name !== "string" ||
+    !value.name.trim()
+  )
+    throw new ApiError("INVALID_RESPONSE", "Resposta inválida da API.");
+  return { code, name: value.name };
 }
 export async function findOrder(
   combination: Combination,

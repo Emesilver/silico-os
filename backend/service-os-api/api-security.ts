@@ -3,6 +3,7 @@ import { APIGatewayProxyEvent } from 'aws-lambda';
 
 const publicRoutes: Readonly<Record<string, readonly string[]>> = {
     '/clients': ['GET'],
+    '/technicians': ['GET'],
     '/technicians/{code}/summary': ['GET'],
     '/service-orders': ['GET', 'PUT'],
     '/service-orders/{id}': ['GET'],

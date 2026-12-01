@@ -22,3 +22,12 @@ export function getPublicApiBaseUrl(
   }
   return value.trim();
 }
+
+export function getStatementTaxPercentage(
+  value = process.env.NEXT_PUBLIC_EXTRATO_IMPOSTO_PERCENTUAL,
+): string {
+  const text = value?.trim();
+  if (!text || !/^\d+(?:\.\d+)?$/.test(text) || !Number.isFinite(Number(text)))
+    throw new Error("NEXT_PUBLIC_EXTRATO_IMPOSTO_PERCENTUAL ausente ou inválido.");
+  return text;
+}

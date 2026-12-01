@@ -4,25 +4,34 @@ function minutes(time: string): number {
   const [hours, mins] = time.split(":").map(Number);
   return hours * 60 + mins;
 }
-export function closingError(
+function isTime(value: string | null | undefined): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):(00|15|30|45)$/.test(value);
+}
+
+function closingResult(
   order: ServiceOrder,
-  closingTime: string
-): string | null {
+  closingTime: string | null
+): { error: string } | { totalMinutes: number } {
   if (!order.openingTime || !order.text?.trim())
-    return "Preencha a abertura e o texto da OS antes de fechar.";
+    return { error: "Preencha a abertura e o texto da OS antes de fechar." };
+  if (!isTime(order.openingTime) || !isTime(closingTime))
+    return { error: "Informe horários de abertura e fechamento válidos." };
   const opening = minutes(order.openingTime);
   const closing = minutes(closingTime);
-  if (closing <= opening) return "O fechamento deve ser posterior à abertura.";
+  if (closing <= opening)
+    return { error: "O fechamento deve ser posterior à abertura." };
   const intervals: { start: number; end: number }[] = [];
   for (const interval of order.intervals) {
     if (!interval.start || !interval.end)
-      return "Preencha início e fim de todos os intervalos.";
+      return { error: "Preencha início e fim de todos os intervalos." };
+    if (!isTime(interval.start) || !isTime(interval.end))
+      return { error: "Informe horários válidos para os intervalos." };
     const start = minutes(interval.start);
     const end = minutes(interval.end);
     if (start >= end)
-      return "O início de cada intervalo deve ser anterior ao fim.";
+      return { error: "O início de cada intervalo deve ser anterior ao fim." };
     if (start < opening || end > closing)
-      return "Os intervalos devem estar entre a abertura e o fechamento.";
+      return { error: "Os intervalos devem estar entre a abertura e o fechamento." };
     intervals.push({ start, end });
   }
   intervals.sort((a, b) => a.start - b.start);
@@ -31,6 +40,23 @@ export function closingError(
       (interval, i) => i > 0 && interval.start < intervals[i - 1].end
     )
   )
-    return "Os intervalos não podem se sobrepor.";
-  return null;
+    return { error: "Os intervalos não podem se sobrepor." };
+  return {
+    totalMinutes: closing - opening - intervals.reduce((total, interval) => total + interval.end - interval.start, 0),
+  };
+}
+
+export function closingError(
+  order: ServiceOrder,
+  closingTime: string
+): string | null {
+  const result = closingResult(order, closingTime);
+  return "error" in result ? result.error : null;
+}
+
+export function closedOrderTotalMinutes(order: ServiceOrder): number {
+  const result = closingResult(order, order.closingTime);
+  if ("error" in result)
+    throw new Error(`OS ${order.referenceCode}: ${result.error}`);
+  return result.totalMinutes;
 }

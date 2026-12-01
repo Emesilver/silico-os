@@ -94,6 +94,9 @@ protegidas nos dois ambientes. Os endpoints de cadastro, OS e revisão de
 notificações seguem o [contrato](../openapi.yaml).
 O endpoint público `GET /technicians/{code}/summary` retorna apenas código e
 nome; a consulta completa `GET /technicians/{code}` continua administrativa.
+`GET /technicians` lista código e nome dos técnicos, inclusive cadastros
+existentes, com paginação pelo índice `GSIProfiles`. A consulta é eventualmente
+consistente e não oferece retrato imutável.
 
 O CORS aceita somente a origem configurada em `CORS_ALLOWED_ORIGIN` e permite
 preflight sem chave. No perfil local, o parâmetro SAM `CorsAllowedOrigin`
@@ -134,12 +137,17 @@ O frontend usa apenas a URL pública da API e não recebe credenciais AWS.
 
 O `sam build` e a execução local não criam nem modificam tabelas. A tabela
 local ainda precisa ser criada separadamente com o mesmo schema do template.
+Uma tabela local existente precisa receber o índice `GSIProfiles` antes de usar
+a listagem de técnicos. Na AWS, a criação do índice deve ser feita por deploy
+humano: aguarde o backfill terminar e o índice ficar `ACTIVE` antes de usar
+a listagem. O índice contém todas as linhas da tabela, pois todas possuem
+`PK` e `SK`, e adiciona custos de armazenamento e escrita.
 Os cadastros usam o endpoint configurado para operações locais, sem alternar
 silenciosamente para o DynamoDB da AWS. As consultas individuais são
-consistentes; a listagem de clientes usa o GSI1, com consistência eventual.
-Ela retorna apenas código e nome e aceita `limit` e `cursor` conforme o
-contrato. A criação e a consulta individual exigem API key administrativa;
-a listagem de clientes é pública.
+consistentes; as listagens de clientes e técnicos usam índices com consistência
+eventual. Elas retornam apenas código e nome e aceitam `limit` e `cursor`
+conforme o contrato. A criação e a consulta individual completa exigem API
+key administrativa; as listagens são públicas.
 
 A API cria o rascunho e sua reserva na mesma transação e permite atualização
 parcial apenas de rascunhos. A consulta por ID ou combinação usa leitura

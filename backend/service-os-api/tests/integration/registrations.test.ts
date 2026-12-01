@@ -3,8 +3,11 @@ import { APIGatewayProxyEvent } from 'aws-lambda';
 import {
     CreateTableCommand,
     DeleteTableCommand,
+    DescribeTableCommand,
     DynamoDBClient,
     GetItemCommand,
+    PutItemCommand,
+    UpdateTableCommand,
     waitUntilTableExists,
     waitUntilTableNotExists,
 } from '@aws-sdk/client-dynamodb';
@@ -176,4 +179,83 @@ it('consulta resumo público de técnico sem liberar o cadastro completo', async
         400,
     );
     expect((await lambdaHandler(request('/technicians/{code}/summary', 'GET', { code: 'NONE' }))).statusCode).toBe(404);
+});
+
+it('lista técnicos anteriores à criação do índice, com paginação e sem dados privados', async () => {
+    for (const [code, name] of [
+        ['L1', 'Legado 1'],
+        ['L2', 'Legado 2'],
+    ]) {
+        await client.send(
+            new PutItemCommand({
+                TableName: tableName,
+                Item: {
+                    PK: { S: `TECH#${code}` },
+                    SK: { S: 'PROFILE' },
+                    code: { S: code },
+                    name: { S: name },
+                    email: { S: 'private@example.com' },
+                    prefix: { S: 'LG' },
+                },
+            }),
+        );
+    }
+    await client.send(
+        new PutItemCommand({
+            TableName: tableName,
+            Item: {
+                PK: { S: 'TECH#FAKE' },
+                SK: { S: 'METADATA' },
+                code: { S: 'FAKE' },
+                name: { S: 'Não é perfil' },
+            },
+        }),
+    );
+    await client.send(
+        new UpdateTableCommand({
+            TableName: tableName,
+            AttributeDefinitions: [
+                { AttributeName: 'PK', AttributeType: 'S' },
+                { AttributeName: 'SK', AttributeType: 'S' },
+            ],
+            GlobalSecondaryIndexUpdates: [
+                {
+                    Create: {
+                        IndexName: 'GSIProfiles',
+                        KeySchema: [
+                            { AttributeName: 'SK', KeyType: 'HASH' },
+                            { AttributeName: 'PK', KeyType: 'RANGE' },
+                        ],
+                        Projection: { ProjectionType: 'INCLUDE', NonKeyAttributes: ['code', 'name'] },
+                    },
+                },
+            ],
+        }),
+    );
+    const deadline = Date.now() + 30000;
+    for (;;) {
+        const table = await client.send(new DescribeTableCommand({ TableName: tableName }));
+        const index = table.Table?.GlobalSecondaryIndexes?.find(({ IndexName }) => IndexName === 'GSIProfiles');
+        if (index?.IndexStatus === 'ACTIVE') break;
+        if (Date.now() >= deadline) throw new Error('Índice GSIProfiles não ficou ativo');
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const items: { code: string; name: string }[] = [];
+    let cursor: string | null = null;
+    do {
+        const query: Record<string, string> = { limit: '1' };
+        if (cursor) query.cursor = cursor;
+        const response = await lambdaHandler(request('/technicians', 'GET', { query }));
+        expect(response.statusCode).toBe(200);
+        const page = JSON.parse(response.body);
+        expect(page.items.length).toBeLessThanOrEqual(1);
+        items.push(...page.items);
+        cursor = page.nextCursor;
+        expect(items.length).toBeLessThan(20);
+    } while (cursor);
+    expect(items).toContainEqual({ code: 'L1', name: 'Legado 1' });
+    expect(items).toContainEqual({ code: 'L2', name: 'Legado 2' });
+    expect(items.map(({ code }) => code)).toEqual(['L1', 'L2', 'SUM', 'T1']);
+    expect(items.every((item) => Object.keys(item).sort().join(',') === 'code,name')).toBe(true);
+    expect((await lambdaHandler(request('/technicians', 'POST'))).statusCode).toBe(403);
 });

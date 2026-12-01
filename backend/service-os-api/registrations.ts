@@ -54,13 +54,16 @@ function text(value: AttributeValue | undefined): string {
     return value.S;
 }
 
-function cursorKey(cursor: string): Record<string, AttributeValue> {
+function cursorKey(cursor: string, kind: 'client' | 'technician'): Record<string, AttributeValue> {
     try {
         if (!/^[A-Za-z0-9_-]+$/.test(cursor)) throw new InvalidRequest();
         const bytes = Buffer.from(cursor, 'base64url');
         if (bytes.toString('base64url') !== cursor) throw new InvalidRequest();
         const value: unknown = JSON.parse(bytes.toString('utf8'));
         if (!isCode(value)) throw new InvalidRequest();
+        if (kind === 'technician') {
+            return { PK: { S: `TECH#${value}` }, SK: { S: 'PROFILE' } };
+        }
         return {
             PK: { S: `CLIENT#${value}` },
             SK: { S: 'PROFILE' },
@@ -73,7 +76,10 @@ function cursorKey(cursor: string): Record<string, AttributeValue> {
     }
 }
 
-function pageParameters(event: APIGatewayProxyEvent): { limit: number; cursor?: Record<string, AttributeValue> } {
+function pageParameters(
+    event: APIGatewayProxyEvent,
+    kind: 'client' | 'technician',
+): { limit: number; cursor?: Record<string, AttributeValue> } {
     const query = event.queryStringParameters || {};
     for (const key of ['limit', 'cursor']) {
         if ((event.multiValueQueryStringParameters?.[key]?.length || 0) > 1) throw new InvalidRequest();
@@ -83,7 +89,7 @@ function pageParameters(event: APIGatewayProxyEvent): { limit: number; cursor?: 
         throw new InvalidRequest();
     return {
         limit: limitText === undefined ? 50 : Number(limitText),
-        cursor: query.cursor === undefined ? undefined : cursorKey(query.cursor),
+        cursor: query.cursor === undefined ? undefined : cursorKey(query.cursor, kind),
     };
 }
 
@@ -106,14 +112,19 @@ export async function handleRegistration(
             : method === 'GET' && resource === '/clients/{code}'
             ? 'client'
             : undefined;
-    const list = method === 'GET' && resource === '/clients';
+    const list =
+        method === 'GET' && resource === '/clients'
+            ? 'client'
+            : method === 'GET' && resource === '/technicians'
+            ? 'technician'
+            : undefined;
     if (!createKind && !getKind && !list) return undefined;
 
     try {
         const registration = createKind ? parseRegistration(event, createKind) : undefined;
         const code = getKind ? event.pathParameters?.code : undefined;
         if (getKind && !isCode(code)) throw new InvalidRequest();
-        const page = list ? pageParameters(event) : undefined;
+        const page = list ? pageParameters(event, list) : undefined;
         const client = createDynamoDbClient(config);
         if (registration && createKind) {
             const prefix = createKind === 'technician' ? 'TECH' : 'CLIENT';
@@ -166,7 +177,35 @@ export async function handleRegistration(
                         : { ...common, contact: text(result.Item.contact) },
             };
         }
-        if (page) {
+        if (page && list === 'technician') {
+            const result = await client.send(
+                new QueryCommand({
+                    TableName: config.tableName,
+                    IndexName: 'GSIProfiles',
+                    KeyConditionExpression: '#sk = :profile AND begins_with(#pk, :prefix)',
+                    ExpressionAttributeNames: { '#pk': 'PK', '#sk': 'SK' },
+                    ExpressionAttributeValues: { ':profile': { S: 'PROFILE' }, ':prefix': { S: 'TECH#' } },
+                    Limit: page.limit,
+                    ExclusiveStartKey: page.cursor,
+                }),
+            );
+            const items = (result.Items || []).map((item) => {
+                const code = text(item.code);
+                if (!isCode(code) || text(item.PK) !== `TECH#${code}` || text(item.SK) !== 'PROFILE')
+                    throw new Error('Registro de técnico inválido');
+                return { code, name: text(item.name) };
+            });
+            let nextCursor: string | null = null;
+            if (result.LastEvaluatedKey) {
+                const pk = text(result.LastEvaluatedKey.PK);
+                const code = pk.startsWith('TECH#') ? pk.slice('TECH#'.length) : '';
+                if (!isCode(code) || text(result.LastEvaluatedKey.SK) !== 'PROFILE')
+                    throw new Error('Cursor de técnico inválido');
+                nextCursor = Buffer.from(JSON.stringify(code)).toString('base64url');
+            }
+            return { statusCode: 200, body: { items, nextCursor } };
+        }
+        if (page && list === 'client') {
             const result = await client.send(
                 new QueryCommand({
                     TableName: config.tableName,

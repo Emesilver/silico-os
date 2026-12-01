@@ -126,6 +126,64 @@ describe('cadastros', () => {
         });
     });
 
+    it('consulta e pagina técnicos pelo índice sem expor dados privados', async () => {
+        mockSend
+            .mockResolvedValueOnce({
+                Items: [{ PK: { S: 'TECH#T1' }, SK: { S: 'PROFILE' }, code: { S: 'T1' }, name: { S: 'Nome' } }],
+                LastEvaluatedKey: { PK: { S: 'TECH#T1' }, SK: { S: 'PROFILE' } },
+            })
+            .mockResolvedValueOnce({
+                Items: [{ PK: { S: 'TECH#T2' }, SK: { S: 'PROFILE' }, code: { S: 'T2' }, name: { S: 'Outro' } }],
+            });
+        const first = await handleRegistration(
+            event('/technicians', 'GET', { queryStringParameters: { limit: '1' } }),
+            config,
+        );
+        expect(first?.body).toEqual({ items: [{ code: 'T1', name: 'Nome' }], nextCursor: expect.any(String) });
+        const cursor = (first?.body as { nextCursor: string }).nextCursor;
+        expect(Buffer.from(cursor, 'base64url').toString('utf8')).toBe('"T1"');
+        expect(mockSend.mock.calls[0][0]).toBeInstanceOf(QueryCommand);
+        expect((mockSend.mock.calls[0][0] as QueryCommand).input).toMatchObject({
+            IndexName: 'GSIProfiles',
+            KeyConditionExpression: '#sk = :profile AND begins_with(#pk, :prefix)',
+            ExpressionAttributeValues: { ':profile': { S: 'PROFILE' }, ':prefix': { S: 'TECH#' } },
+            Limit: 1,
+        });
+        const second = await handleRegistration(
+            event('/technicians', 'GET', { queryStringParameters: { cursor } }),
+            config,
+        );
+        expect((mockSend.mock.calls[1][0] as QueryCommand).input.ExclusiveStartKey).toEqual({
+            PK: { S: 'TECH#T1' },
+            SK: { S: 'PROFILE' },
+        });
+        expect(second?.body).toEqual({ items: [{ code: 'T2', name: 'Outro' }], nextCursor: null });
+    });
+
+    it.each([{ limit: '0' }, { limit: '101' }, { cursor: 'not-valid!' }])(
+        'rejeita paginação inválida de técnicos',
+        async (query) => {
+            expect(
+                await handleRegistration(event('/technicians', 'GET', { queryStringParameters: query }), config),
+            ).toMatchObject({ statusCode: 400 });
+            expect(mockSend).not.toHaveBeenCalled();
+        },
+    );
+
+    it('sinaliza falha na consulta ao índice de técnicos', async () => {
+        const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        mockSend.mockRejectedValue(new Error('database unavailable'));
+        try {
+            expect(await handleRegistration(event('/technicians', 'GET'), config)).toMatchObject({
+                statusCode: 500,
+                body: { code: 'INTERNAL_ERROR' },
+            });
+            expect(log).toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+        }
+    });
+
     it.each([{ limit: '0' }, { limit: '101' }, { cursor: 'not-valid!' }])(
         'rejeita paginação inválida',
         async (query) => {
