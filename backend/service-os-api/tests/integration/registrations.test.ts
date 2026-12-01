@@ -160,3 +160,20 @@ it('lista clientes sem credenciais, em páginas sem dados de contato', async () 
     expect(next.statusCode).toBe(200);
     expect(JSON.parse(next.body).items).toEqual([{ code: 'C2', name: 'Outro cliente' }]);
 });
+
+it('consulta resumo público de técnico sem liberar o cadastro completo', async () => {
+    const technician = { code: 'SUM', name: 'Resumo', email: 'summary@example.com', prefix: 'RS' };
+    expect(
+        (await lambdaHandler(request('/technicians', 'POST', { body: technician, key: 'test-key' }))).statusCode,
+    ).toBe(201);
+    const summary = await lambdaHandler(request('/technicians/{code}/summary', 'GET', { code: technician.code }));
+    expect(summary.statusCode).toBe(200);
+    expect(JSON.parse(summary.body)).toEqual({ code: technician.code, name: technician.name });
+    expect((await lambdaHandler(request('/technicians/{code}', 'GET', { code: technician.code }))).statusCode).toBe(
+        403,
+    );
+    expect((await lambdaHandler(request('/technicians/{code}/summary', 'GET', { code: 'ABCDEF' }))).statusCode).toBe(
+        400,
+    );
+    expect((await lambdaHandler(request('/technicians/{code}/summary', 'GET', { code: 'NONE' }))).statusCode).toBe(404);
+});

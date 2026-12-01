@@ -185,6 +185,14 @@ Resources:
             Path: /technicians/{code}
             Method: get
             RestApiId: !Ref ServiceApi
+        GetTechnicianSummary:
+          Type: Api
+          Properties:
+            Path: /technicians/{code}/summary
+            Method: get
+            RestApiId: !Ref ServiceApi
+            Auth:
+              ApiKeyRequired: false
         CreateClient:
           Type: Api
           Properties:

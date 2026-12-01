@@ -92,6 +92,8 @@ operação pública prevista no [contrato](../openapi.yaml), configure
 `publicRoutes` na validação local. Mantenha as operações administrativas
 protegidas nos dois ambientes. Os endpoints de cadastro, OS e revisão de
 notificações seguem o [contrato](../openapi.yaml).
+O endpoint público `GET /technicians/{code}/summary` retorna apenas código e
+nome; a consulta completa `GET /technicians/{code}` continua administrativa.
 
 O CORS aceita somente a origem configurada em `CORS_ALLOWED_ORIGIN` e permite
 preflight sem chave. No perfil local, o parâmetro SAM `CorsAllowedOrigin`

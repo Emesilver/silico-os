@@ -68,6 +68,40 @@ describe('cadastros', () => {
         expect(await handleRegistration(request, config)).toMatchObject({ statusCode: 404 });
     });
 
+    it('retorna somente código e nome no resumo público de técnico', async () => {
+        mockSend.mockResolvedValue({
+            Item: { code: { S: 'T1' }, name: { S: 'Nome' }, email: { S: 't@example.com' }, prefix: { S: 'AB' } },
+        });
+        const request = event('/technicians/{code}/summary', 'GET', { pathParameters: { code: 'T1' } });
+        expect(await handleRegistration(request, config)).toEqual({
+            statusCode: 200,
+            body: { code: 'T1', name: 'Nome' },
+        });
+        expect((mockSend.mock.calls[0][0] as GetItemCommand).input).toMatchObject({
+            Key: { PK: { S: 'TECH#T1' }, SK: { S: 'PROFILE' } },
+            ConsistentRead: true,
+        });
+    });
+
+    it('retorna 404 para resumo de técnico inexistente e 500 em falha do banco', async () => {
+        const request = event('/technicians/{code}/summary', 'GET', { pathParameters: { code: 'T1' } });
+        mockSend.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('database unavailable'));
+        expect(await handleRegistration(request, config)).toMatchObject({
+            statusCode: 404,
+            body: { code: 'NOT_FOUND' },
+        });
+        const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            expect(await handleRegistration(request, config)).toMatchObject({
+                statusCode: 500,
+                body: { code: 'INTERNAL_ERROR' },
+            });
+            expect(log).toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+        }
+    });
+
     it('pagina clientes sem expor contato ou e-mail', async () => {
         mockSend
             .mockResolvedValueOnce({
@@ -175,7 +209,7 @@ describe('cadastros', () => {
         expect(mockSend).not.toHaveBeenCalled();
     });
 
-    it.each(['/technicians/{code}', '/clients/{code}'])(
+    it.each(['/technicians/{code}', '/technicians/{code}/summary', '/clients/{code}'])(
         'rejeita código inválido na consulta %s antes de acessar o banco',
         async (resource) => {
             for (const code of ['', ' ', 'ABCDEF']) {

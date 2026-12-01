@@ -99,8 +99,9 @@ export async function handleRegistration(
             : method === 'POST' && resource === '/clients'
             ? 'client'
             : undefined;
+    const summary = method === 'GET' && resource === '/technicians/{code}/summary';
     const getKind =
-        method === 'GET' && resource === '/technicians/{code}'
+        (method === 'GET' && resource === '/technicians/{code}') || summary
             ? 'technician'
             : method === 'GET' && resource === '/clients/{code}'
             ? 'client'
@@ -148,9 +149,13 @@ export async function handleRegistration(
             );
             if (!result.Item)
                 return { statusCode: 404, body: { code: 'NOT_FOUND', message: 'Recurso não encontrado.' } };
-            const common = {
+            const identity = {
                 code: text(result.Item.code),
                 name: text(result.Item.name),
+            };
+            if (summary) return { statusCode: 200, body: identity };
+            const common = {
+                ...identity,
                 email: text(result.Item.email),
             };
             return {

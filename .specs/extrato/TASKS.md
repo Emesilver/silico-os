@@ -4,10 +4,10 @@ Referências: [SPEC.md](./SPEC.md), [PLAN.md](./PLAN.md) e [CONSTITUTION.md](../
 
 ## Milestone 1 — Consulta pública de técnico
 
-- [ ] **1.1** Adicionar `GET /technicians/{code}/summary`, com validação do código e resposta contendo somente código e nome; retornar erros no formato existente para código inválido, cadastro inexistente e falhas.
-- [ ] **1.2** Configurar a rota como pública no SAM e na segurança local, mantendo a consulta administrativa existente protegida e inalterada.
-- [ ] **1.3** Documentar a operação e suas respostas em [openapi.yaml](../../openapi.yaml).
-- [ ] **1.4** Testar sucesso, dados expostos, código inválido, cadastro inexistente, falhas e preservação da proteção administrativa.
+- [x] **1.1** Adicionar `GET /technicians/{code}/summary`, com validação do código e resposta contendo somente código e nome; retornar erros no formato existente para código inválido, cadastro inexistente e falhas.
+- [x] **1.2** Configurar a rota como pública no SAM e na segurança local, mantendo a consulta administrativa existente protegida e inalterada.
+- [x] **1.3** Documentar a operação e suas respostas em [openapi.yaml](../../openapi.yaml).
+- [x] **1.4** Testar sucesso, dados expostos, código inválido, cadastro inexistente, falhas e preservação da proteção administrativa.
 
 **Conclusão:** o frontend pode consultar nomes e validar técnicos sem receber dados de contato ou chave administrativa.
 

@@ -73,6 +73,27 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /technicians/{code}/summary:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+    get:
+      tags: [Tecnicos]
+      operationId: getTechnicianSummary
+      summary: Consultar código e nome de técnico
+      description: Retorna somente código e nome, sem expor e-mail ou prefixo.
+      responses:
+        '200':
+          description: Técnico encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TechnicianSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /clients:
     get:
       tags: [Clientes]
@@ -675,6 +696,15 @@ components:
         email:
           type: string
           format: email
+    TechnicianSummary:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code:
+          $ref: '#/components/schemas/Code'
+        name:
+          type: string
     ClientSummary:
       type: object
       additionalProperties: false

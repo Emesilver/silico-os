@@ -142,6 +142,17 @@ describe('Unit test for app handler', function () {
         expect(handle).toHaveBeenCalledTimes(1);
     });
 
+    it('permite consulta pública do resumo de técnico sem API key', async () => {
+        const handle = jest.spyOn(registrations, 'handleRegistration').mockResolvedValue({
+            statusCode: 200,
+            body: { code: 'T1', name: 'Técnico' },
+        });
+        const result = await lambdaHandler({ ...event, httpMethod: 'GET', resource: '/technicians/{code}/summary' });
+        expect(result.statusCode).toBe(200);
+        expect(JSON.parse(result.body)).toEqual({ code: 'T1', name: 'Técnico' });
+        expect(handle).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
         ['POST', '/service-orders/{id}/close'],
         ['POST', '/service-orders/{id}/cancel'],
